@@ -1,0 +1,460 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Self-Serve Connectors</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  /* Layout: single reading column (~760px) with wide breakouts for tables and the pipeline diagram;
+     sticky in-page contents on wide screens. Engineering-brief treatment, not a landing page. */
+  :root {
+    --paper: #f6f7f4;
+    --surface: #ffffff;
+    --ink: #17201c;
+    --ink-2: #44504a;
+    --ink-3: #6c7872;
+    --rule: #dde2dc;
+    --rule-strong: #c4ccc5;
+    --accent: #0d6b5e;        /* resolve-path teal */
+    --accent-soft: #e2f1ec;
+    --price: #a55d07;         /* lane colors */
+    --price-soft: #fbefdc;
+    --carbon: #2f7d32;
+    --carbon-soft: #e5f3e3;
+    --metals: #4b5fa8;
+    --metals-soft: #e7eaf7;
+    --warn: #a3361f;
+    --warn-soft: #f9e6e0;
+    --code-bg: #eef1ec;
+    --font-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+    --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper: #0f1412; --surface: #161d1a; --ink: #e8eeea; --ink-2: #b9c4be; --ink-3: #8a9690;
+      --rule: #26302b; --rule-strong: #34403a; --accent: #5cc4b0; --accent-soft: #13302a;
+      --price: #f0a54a; --price-soft: #33240f; --carbon: #7bc67e; --carbon-soft: #18301a;
+      --metals: #9aaaf0; --metals-soft: #1c2240; --warn: #f08a72; --warn-soft: #3a1a13; --code-bg: #1b2420;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #0f1412; --surface: #161d1a; --ink: #e8eeea; --ink-2: #b9c4be; --ink-3: #8a9690;
+    --rule: #26302b; --rule-strong: #34403a; --accent: #5cc4b0; --accent-soft: #13302a;
+    --price: #f0a54a; --price-soft: #33240f; --carbon: #7bc67e; --carbon-soft: #18301a;
+    --metals: #9aaaf0; --metals-soft: #1c2240; --warn: #f08a72; --warn-soft: #3a1a13; --code-bg: #1b2420;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.62 var(--font-body);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 0 72px;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 48px; }
+  @media (max-width: 960px) { .wrap { grid-template-columns: minmax(0, 1fr); gap: 0; } .toc { display: none; } }
+  main { min-width: 0; max-width: 780px; }
+
+  header.doc { padding-block: 56px 28px; border-bottom: 1px solid var(--rule); margin-bottom: 8px; grid-column: 1 / -1; }
+  .eyebrow { font: 600 12px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  h1 { font: 700 clamp(34px, 5vw, 52px)/1.04 var(--font-display); letter-spacing: -.01em; margin: 14px 0 12px; text-wrap: balance; }
+  .standfirst { font-size: 18px; color: var(--ink-2); max-width: 64ch; margin: 0; }
+  .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-top: 18px; font: 13px/1.4 var(--font-mono); color: var(--ink-3); }
+  .theme-btn { margin-left: auto; font: 500 12px/1 var(--font-mono); color: var(--ink-2); background: var(--surface); border: 1px solid var(--rule-strong); border-radius: 6px; padding: 7px 10px; cursor: pointer; }
+  .theme-btn:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .toc { position: sticky; top: 24px; align-self: start; padding-top: 28px; font-size: 13.5px; }
+  .toc p { font: 600 11px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); margin: 0 0 12px; }
+  .toc ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; counter-reset: toc; }
+  .toc li { counter-increment: toc; }
+  .toc a { color: var(--ink-2); text-decoration: none; display: grid; grid-template-columns: 22px 1fr; }
+  .toc a::before { content: counter(toc); font: 500 12px/1.6 var(--font-mono); color: var(--ink-3); }
+  .toc a:hover { color: var(--accent); }
+
+  section { padding-top: 40px; }
+  h2 { font: 700 28px/1.15 var(--font-display); margin: 0 0 6px; text-wrap: balance; display: flex; gap: 12px; align-items: baseline; }
+  h2 .n { font: 500 14px/1 var(--font-mono); color: var(--accent); }
+  h3 { font: 600 19px/1.3 var(--font-display); margin: 30px 0 8px; }
+  p, li { max-width: 68ch; }
+  p { margin: 10px 0; }
+  .lede { color: var(--ink-2); margin-top: 0; }
+  a { color: var(--accent); }
+  code, .mono { font: 0.86em/1.5 var(--font-mono); }
+  :not(pre) > code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  ul, ol { padding-left: 22px; }
+  li { margin: 5px 0; }
+  strong { font-weight: 600; }
+
+  .tldr { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 18px 22px; margin-top: 28px; }
+  .tldr h2 { font-size: 20px; }
+  .tldr ul { margin: 8px 0 0; }
+
+  .pill { display: inline-block; font: 600 11.5px/1 var(--font-mono); padding: 4px 7px; border-radius: 999px; white-space: nowrap; }
+  .p-price { background: var(--price-soft); color: var(--price); }
+  .p-carbon { background: var(--carbon-soft); color: var(--carbon); }
+  .p-metals { background: var(--metals-soft); color: var(--metals); }
+  .p-none { background: var(--code-bg); color: var(--ink-2); }
+  .p-warn { background: var(--warn-soft); color: var(--warn); }
+  .p-ok { background: var(--accent-soft); color: var(--accent); }
+
+  .table-wrap { overflow-x: auto; margin: 16px 0; border: 1px solid var(--rule); border-radius: 10px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--rule); }
+  th { font: 600 11.5px/1.3 var(--font-mono); letter-spacing: .05em; text-transform: uppercase; color: var(--ink-3); background: var(--code-bg); white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td code { white-space: nowrap; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  pre { background: var(--code-bg); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; overflow-x: auto; font: 13px/1.6 var(--font-mono); margin: 14px 0; }
+  pre .c { color: var(--ink-3); }
+  pre .k { color: var(--accent); }
+
+  /* Request pipeline diagram */
+  .pipe { display: grid; gap: 0; margin: 20px 0; }
+  .stage { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; }
+  .stage .rail { display: flex; flex-direction: column; align-items: center; }
+  .stage .dot { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font: 600 12px/1 var(--font-mono); background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); flex: none; }
+  .stage .line { width: 2px; flex: 1; background: var(--rule-strong); min-height: 14px; }
+  .stage:last-child .line { display: none; }
+  .stage .body { padding-bottom: 16px; min-width: 0; }
+  .stage .body b { font: 600 15px/1.3 var(--font-display); display: block; margin-top: 3px; }
+  .stage .body span { color: var(--ink-2); font-size: 14.5px; }
+  .stage .body code { font-size: 12.5px; }
+
+  .callout { border: 1px solid var(--rule); border-left: 3px solid var(--accent); background: var(--surface); border-radius: 0 10px 10px 0; padding: 12px 16px; margin: 16px 0; font-size: 15px; }
+  .callout.warn { border-left-color: var(--warn); }
+  .callout p { margin: 4px 0; }
+
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+  .panel { background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; min-width: 0; }
+  .panel h4 { font: 600 15px/1.3 var(--font-display); margin: 0 0 6px; }
+  .panel p, .panel li { font-size: 14.5px; }
+  .panel ul { margin: 6px 0 0; }
+
+  .phase { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--rule); }
+  .phase:last-child { border-bottom: 0; }
+  .phase .tag { font: 600 13px/1.3 var(--font-mono); color: var(--accent); }
+  .phase h4 { margin: 0 0 4px; font: 600 16px/1.3 var(--font-display); }
+  .phase p { margin: 4px 0; font-size: 15px; }
+
+  .qs { counter-reset: q; list-style: none; padding: 0; display: grid; gap: 10px; }
+  .qs li { counter-increment: q; background: var(--surface); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 16px 12px 52px; position: relative; max-width: none; }
+  .qs li::before { content: "Q" counter(q); position: absolute; left: 14px; top: 13px; font: 600 12px/1.4 var(--font-mono); color: var(--accent); }
+  .qs b { display: block; font-weight: 600; }
+
+  footer { margin-top: 48px; padding-top: 16px; border-top: 1px solid var(--rule); color: var(--ink-3); font-size: 13px; }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="doc">
+    <div class="eyebrow">Layer IQ · resolution engine · discussion brief</div>
+    <h1>Self-serve connectors on <code>/v1/resolve</code></h1>
+    <p class="standfirst">How enrichment works today, why a partner can't plug in their own API without us writing code, and a proposal for partner-defined connectors that run through the same resolve path as Rejoose, Keepa and our IQ-1 sources.</p>
+    <div class="meta">
+      <span>For: Mike</span><span>Prepared: Oct 22, 2026</span><span>Repo: Layer-IQ · develop + LIQ-1321</span>
+      <button class="theme-btn" type="button" id="themeBtn" aria-label="Toggle light or dark theme">Light / dark</button>
+    </div>
+  </header>
+
+  <nav class="toc" aria-label="Contents">
+    <p>Contents</p>
+    <ol>
+      <li><a href="#today">The resolve path today</a></li>
+      <li><a href="#model">The data model</a></li>
+      <li><a href="#adapters">How each source enriches</a></li>
+      <li><a href="#problems">Why self-serve breaks</a></li>
+      <li><a href="#proposal">Proposal</a></li>
+      <li><a href="#rollout">Rollout</a></li>
+      <li><a href="#questions">Questions for Mike</a></li>
+      <li><a href="#refs">File references</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <div class="tldr">
+      <h2>In short</h2>
+      <ul>
+        <li><strong>Every source is a hand-written class.</strong> <code>adapter-factory.ts</code> maps an <code>adapterModule</code> string to code; an unknown module silently becomes a stub that returns nothing.</li>
+        <li><strong>Every key comes from env vars on the engine.</strong> No adapter reads a partner's or a customer's credentials. The encrypted per-source credentials table is only used as a gate and never decrypted by the engine.</li>
+        <li><strong>The LIQ-1321 connector work lives beside the engine, not in it.</strong> The partner's mapping and keys drive the tester only; live enrichment still runs <code>rejoose-adapter</code> with Doppler keys, and the mapping covers <code>carbon.cat1_2</code> only.</li>
+        <li><strong>Proposal:</strong> one generic, config-driven <code>http-connector-adapter</code> in the engine that reads a versioned connector definition (request template, auth, per-capability response mapping, match rules) plus encrypted partner credentials. It inherits the ladder, cache, breaker, metering and logging for free, and supports every capability, not just Cat 1+2.</li>
+        <li><strong>Keep code adapters</strong> for multi-call sources (Tracenable, Keepa blend, OpenRouter, our Tavily reducers). The generic path covers "one request, one response" vendors, which is what most partners are.</li>
+      </ul>
+    </div>
+
+    <section id="today">
+      <h2><span class="n">01</span>The resolve path today</h2>
+      <p class="lede">Every enrichment, whether from the asset table, the public carbon endpoints, or the enterprise builder, ends up as a <code>POST /v1/resolve</code> on the resolution engine (Fastify, <code>apps/resolution-engine</code>). The API never calls a vendor directly for live data.</p>
+
+      <div class="pipe" role="list" aria-label="Resolve request pipeline">
+        <div class="stage" role="listitem"><div class="rail"><span class="dot">1</span><span class="line"></span></div><div class="body"><b>API builds the request</b><span>e.g. Carbon LCA enrich → <code>resolveRejooseEproductForCustomer</code>, or the asset enrich worker (<code>assets/resolve.requested</code> → <code>resolve-single-asset.ts</code>). Body: <code>{ lane, query: {domain, fieldName, entityId, hints, cacheIdentity}, context: {organizationId, …}, strategy | strategyPreset }</code>.</span></div></div>
+        <div class="stage" role="listitem"><div class="rail"><span class="dot">2</span><span class="line"></span></div><div class="body"><b>Kong authenticates</b><span>Customer <code>X-API-Key</code> or JWT at the gateway; the engine trusts HMAC-signed <code>x-layer-iq-gateway-*</code> headers (<code>jwt-validate.ts</code>), then checks the caller may act for the org.</span></div></div>
+        <div class="stage" role="listitem"><div class="rail"><span class="dot">3</span><span class="line"></span></div><div class="body"><b>Pick the lane</b><span><span class="pill p-price">price</span> <span class="pill p-carbon">carbon</span> <span class="pill p-metals">metals</span> from <code>lane</code> or inferred from domain/fieldName. Helper domains (<code>web_search</code>, <code>llm_consensus</code>) have no lane and take the legacy cascade.</span></div></div>
+        <div class="stage" role="listitem"><div class="rail"><span class="dot">4</span><span class="line"></span></div><div class="body"><b>Serve from what we already know</b><span>Durable hit on this asset → <code>servedFrom: db</code>. Then the TYPE cache (Redis + LRU), keyed on <code>cacheIdentity</code> so one org's Rejoose lookup serves the next org with the same MPN. Misses are coalesced.</span></div></div>
+        <div class="stage" role="listitem"><div class="rail"><span class="dot">5</span><span class="line"></span></div><div class="body"><b>Load eligible sources</b><span>Sources with a lane membership on this lane, ACTIVE, <strong>listed and subscribed</strong> by the org (ACTIVE/TRIALING), verification gate passed, org enablement not off, caller IQ ceiling respected.</span></div></div>
+        <div class="stage" role="listitem"><div class="rail"><span class="dot">6</span><span class="line"></span></div><div class="body"><b>Walk the IQ ladder</b><span>IQ5 → IQ1, stop at the first rung that resolves. Within a rung, order by org weight then catalog weight. Carbon and metals are <code>primary_only</code> (first finite hit wins); price is <code>blend_allowed</code> (up to 3 sources, MAD outlier drop, median/mean).</span></div></div>
+        <div class="stage" role="listitem"><div class="rail"><span class="dot">7</span><span class="line"></span></div><div class="body"><b>Each adapter runs behind a circuit breaker</b><span><code>ResilientSourceAdapter</code>: 5 consecutive failures opens it for 120 s; tunable per source in <code>SourceRegistration.config.circuitBreaker</code>. Adapters return a <code>SourceResult</code> keyed by capability id.</span></div></div>
+        <div class="stage" role="listitem"><div class="rail"><span class="dot">8</span><span class="line"></span></div><div class="body"><b>Record and meter</b><span><code>ResolutionLog</code> row per source tried (value, IQ, skipped reason, cost, latency); <code>LicensedSourceUsageLog</code> for metered sources (a failed write fails the request); cache written unless stopped by budget/timeout.</span></div></div>
+      </div>
+
+      <h3>The lanes and what they resolve</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Lane</th><th>Capabilities</th><th>Multi-source policy</th><th>Default domain / field</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill p-price">price</span></td><td><code>price.used_retail</code></td><td>blend_allowed · MAD 0.25 · fan-out 3</td><td><code>market_pricing</code> / <code>secondaryMarketHistory</code></td></tr>
+          <tr><td><span class="pill p-carbon">carbon</span></td><td><code>carbon.cat1_2</code>, <code>cat5</code>, <code>cat11</code>, <code>cat12</code></td><td>primary_only</td><td><code>carbon_lca</code> / <code>eproductLca</code></td></tr>
+          <tr><td><span class="pill p-metals">metals</span></td><td><code>metal.composition</code>, <code>metal.weight</code></td><td>primary_only</td><td><code>material_flow</code> / <code>rejooseMaterialFlow</code></td></tr>
+        </tbody>
+      </table></div>
+      <p>Capabilities are rows in the <code>capability</code> table (super-admins can add more); the seven above are the ones adapters and the Source SDK know today.</p>
+    </section>
+
+    <section id="model">
+      <h2><span class="n">02</span>The data model</h2>
+      <p class="lede">Two worlds meet at one nullable foreign key: the marketplace (what a customer buys) and the source catalog (what the engine can call).</p>
+<pre><span class="c">// marketplace                                   // source catalog (engine)</span>
+Organization ─< Provider ─< MarketplaceListing ── sourceId (unique) ──> SourceRegistration
+                    └─< ApiKey               │                              ├─< SourceLaneMembership >── Capability
+                                             ├─< ListingPrice (versioned)   ├── SourceCredentialVerification (0..1)
+Organization ─< OrgListingSubscription >─────┤   ListingMetering (0..1)     ├─< SourceAssuranceMarker
+                                             └─< ListingAudience            └─< OrgSourceEnablement >── Organization
+<span class="c">// resolve-time gate: source has a lane membership AND a listing AND the org's subscription is ACTIVE/TRIALING</span></pre>
+
+      <div class="table-wrap"><table>
+        <thead><tr><th>Table</th><th>What it holds</th><th>Self-serve relevance</th></tr></thead>
+        <tbody>
+          <tr><td><code>SourceRegistration</code></td><td>slug, <code>adapterModule</code> (code switch), IQ ceiling, terminal, metered, <code>costPerCall</code>, free-form <code>config</code>, status</td><td>No endpoint, auth or mapping fields. Partners cannot create one.</td></tr>
+          <tr><td><code>SourceLaneMembership</code></td><td>source × capability, weight (rank), refresh policy, <code>config</code></td><td>The right place to say "this connector serves <code>metal.weight</code>".</td></tr>
+          <tr><td><code>SourceCredentialVerification</code></td><td>one encrypted credential envelope per source, LINKED → KEY_CHECK → ROSTER</td><td>One per source, owned by one org. The engine reads the state, never the secret. No per-customer (BYOC) credentials.</td></tr>
+          <tr><td><code>MarketplaceListing</code></td><td>slug, type, status, visibility, <code>sourceId</code> (unique), <code>grantsCapabilities[]</code>, <code>config</code></td><td>LIQ-1321 stores the connector mapping and test keys in <code>config</code>. <code>grantsCapabilities</code> holds Feature keys, not capability slugs.</td></tr>
+          <tr><td><code>OrgListingSubscription</code></td><td>org × listing, status, price snapshot, trial dates</td><td>Already the entitlement gate for resolve. Reusable as-is.</td></tr>
+          <tr><td><code>ResolutionLog</code>, <code>LicensedSourceUsageLog</code></td><td>per-source attempts, cost, latency, skip reasons; metered usage ledger</td><td>Gives partners health and usage data for free once they run inside the engine.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>What's seeded</h3>
+      <p>16 sources in <code>iq-trust-seed-data.ts</code>, all with <code>costPerCall: 0</code>. Only six have lane memberships, so only six take part in the price/carbon/metals ladder:</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Source</th><th>IQ ceiling</th><th>Lanes</th><th>Listing</th></tr></thead>
+        <tbody>
+          <tr><td><code>rejoose</code></td><td class="num">IQ5 · terminal</td><td><span class="pill p-carbon">cat1_2 · 5 · 11 · 12</span> <span class="pill p-metals">weight · composition</span></td><td><code>rejoose-carbon-lca</code> · PUBLIC · $0.35/result · partner-priced</td></tr>
+          <tr><td><code>keepa</code></td><td class="num">IQ3</td><td><span class="pill p-price">price</span></td><td>PLATFORM (internal)</td></tr>
+          <tr><td><code>boavizta-footprint-service</code></td><td class="num">IQ2</td><td><span class="pill p-carbon">cat1_2 · weight 200</span></td><td>PUBLIC · first party</td></tr>
+          <tr><td><code>layer-iq-price</code></td><td class="num">IQ1</td><td><span class="pill p-price">price</span> (opt-in)</td><td>PUBLIC · first party</td></tr>
+          <tr><td><code>layer-iq-carbon-cat5</code></td><td class="num">IQ1</td><td><span class="pill p-carbon">cat5</span></td><td>PUBLIC · first party</td></tr>
+          <tr><td><code>layer-iq-metals</code></td><td class="num">IQ1</td><td><span class="pill p-metals">weight · composition</span></td><td>PUBLIC · first party</td></tr>
+          <tr><td><code>layer-iq-spend-carbon-floor</code></td><td class="num">IQ1</td><td><span class="pill p-carbon">cat1_2 · weight 50</span></td><td>PUBLIC · first party</td></tr>
+          <tr><td>tavily, openrouter-consensus/-expansion, tracenable, gleif, sbti, cdp, metals-reclamation, impact-genome</td><td class="num">IQ1–IQ4</td><td><span class="pill p-none">no lane</span></td><td>PLATFORM plumbing, legacy cascade</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="adapters">
+      <h2><span class="n">03</span>How each source enriches</h2>
+      <p class="lede">All adapters implement the same small contract: <code>canResolve(query)</code> (pure), <code>resolve(query, ctx) → AdapterResult</code>, <code>estimateCost(query)</code>. Everything else (budget, timeout, cache, breaker, metering) happens outside the adapter. What differs is the request, the auth style, and how the response becomes a <code>SourceResult</code>.</p>
+
+      <div class="table-wrap"><table>
+        <thead><tr><th>Adapter</th><th>IQ</th><th>Outbound call</th><th>Auth</th><th>Produces</th><th>Normalizer</th></tr></thead>
+        <tbody>
+          <tr><td><code>rejoose</code></td><td>5</td><td>POST <code>/v3/products</code>; GET for material flow</td><td>Bearer</td><td><span class="pill p-carbon">cat1_2 · 5 · 11 · 12</span> <span class="pill p-metals">weight · comp</span></td><td><code>normalize/rejoose-source-result.ts</code></td></tr>
+          <tr><td><code>keepa</code></td><td>3</td><td>GET <code>/search</code> (sold + listing, blended 0.7/0.3)</td><td>query <code>key=</code></td><td><span class="pill p-price">used_retail</span></td><td><code>keepa-source-result.ts</code> + reducer</td></tr>
+          <tr><td><code>boavizta</code></td><td>2</td><td>GET archetype or POST config</td><td>none (self-hosted)</td><td><span class="pill p-carbon">cat1_2</span></td><td>inline JSON path</td></tr>
+          <tr><td><code>openrouter-consensus</code></td><td>2</td><td>POST chat completions × N models, 2 phases</td><td>Bearer + Referer/X-Title</td><td><span class="pill p-none">structured JSON</span></td><td>merge plan (package)</td></tr>
+          <tr><td><code>openrouter-expansion</code></td><td>2</td><td>POST × N models, vote merge</td><td>Bearer</td><td><span class="pill p-none">search terms</span></td><td>inline vote</td></tr>
+          <tr><td><code>tracenable</code></td><td>4</td><td>GET search, then 3 GETs</td><td>Bearer</td><td><span class="pill p-none">company emissions</span></td><td>package mappers</td></tr>
+          <tr><td><code>tavily</code></td><td>1</td><td>POST <code>/search</code></td><td>Bearer</td><td><span class="pill p-none">raw web results</span></td><td>none</td></tr>
+          <tr><td><code>layer-iq-carbon-cat5</code></td><td>1</td><td>Tavily (OEM domains) + PDF fetch + OpenRouter adjudicator</td><td>Bearer</td><td><span class="pill p-carbon">cat5</span></td><td>source-reducer + text extract</td></tr>
+          <tr><td><code>layer-iq-metals</code></td><td>1</td><td>Tavily + PDF fetch</td><td>Bearer</td><td><span class="pill p-metals">weight · comp</span></td><td>source-reducer + extractors</td></tr>
+          <tr><td><code>layer-iq-price</code></td><td>1</td><td>Tavily "used price USD"</td><td>Bearer</td><td><span class="pill p-price">used_retail</span></td><td><code>tavily-price-source-result.ts</code></td></tr>
+          <tr><td><code>layer-iq-spend-carbon-floor</code></td><td>1</td><td>none (database: spend × EPA USEEIO factor)</td><td>n/a</td><td><span class="pill p-carbon">cat1_2</span></td><td>inline</td></tr>
+        </tbody>
+      </table></div>
+
+      <div class="grid2">
+        <div class="panel">
+          <h4>How Rejoose is wrapped</h4>
+          <ul>
+            <li>Needs <code>rejooseMpn</code> + <code>rejooseVendor</code> hints; translates category through Category Master, with a sandbox remap.</li>
+            <li><code>Authorization: Bearer REJOOSE_API_KEY</code>, body <code>{products:[{manufacturer_part_number, external_id, brand, category, model_name, country_code}]}</code>, 30 s timeout, no retries.</li>
+            <li>One response fills six capabilities (cat1_2 is copied to cat11, cat5 to cat12, plus weight and composition).</li>
+            <li>IQ5 only on a real <code>product_match</code>/<code>data_match</code> and an active assurance marker; otherwise IQ4. No match returns a value with score 0.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h4>How our IQ-1 sources differ</h4>
+          <ul>
+            <li>They are search-and-extract pipelines, not vendor APIs: Tavily search, PDF hydration, regex/text extractors, a reducer, sometimes an OpenRouter adjudicator.</li>
+            <li>Capped at IQ1 and grounded as MODEL_SINGLE or HEURISTIC. The spend floor never leaves the database.</li>
+            <li>They exist so every asset gets <em>some</em> value; partner sources sit above them on the ladder and win when they answer.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h4>OpenRouter</h4>
+          <ul>
+            <li>Two adapters only: structured-JSON consensus and term expansion. Neither has a lane; both are plumbing for intelligence, import and the IQ-1 reducers.</li>
+            <li>Real cost comes from OpenRouter's usage report rather than <code>costPerCall</code>.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h4>Keepa</h4>
+          <ul>
+            <li>One registration, two inner adapters (sold history and listing asks), blended by mode.</li>
+            <li>Key goes in the query string; 4 attempts with backoff; 429 after retries returns empty; key redacted in errors.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Trust: how an IQ level is earned</h3>
+      <p>A source's <code>iqLevel</code> is a ceiling. The assigned tier is <code>min(ceiling, tier from grounding)</code>: ASSURED → IQ5 with a qualifying marker (else IQ4), REGISTRY → IQ4, MODEL_CONSENSUS → IQ3 with real agreement (else IQ2), MODEL_SINGLE → IQ2, HEURISTIC → IQ1. A partner connector has to declare which response fields justify which grounding, or it can never earn more than a low tier.</p>
+    </section>
+
+    <section id="problems">
+      <h2><span class="n">04</span>Why self-serve breaks today</h2>
+      <p class="lede">The LIQ-1321 editor proved the UX (mapping, keys, tests). The gaps are underneath it.</p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Problem</th><th>Where</th><th>Effect</th></tr></thead>
+        <tbody>
+          <tr><td><span class="pill p-warn">Code per vendor</span></td><td><code>adapter-factory.ts</code> switch</td><td>A new partner needs an engineer, a deploy and a seed row. Unknown modules become a stub that returns null, silently.</td></tr>
+          <tr><td><span class="pill p-warn">Env-only keys</span></td><td>every adapter reads <code>process.env</code></td><td>One key per vendor per environment, owned by us. No partner key, no customer key (BYOC), no rotation without a redeploy.</td></tr>
+          <tr><td><span class="pill p-warn">Tester ≠ production</span></td><td><code>listing-connector-test.ts</code> (API)</td><td>The tester calls the vendor from the API with the partner's keys; live runs go through the engine with Doppler keys. A passing test proves nothing about production.</td></tr>
+          <tr><td><span class="pill p-warn">One data point</span></td><td>mapping hard-wired to <code>carbon.cat1_2</code></td><td>Rejoose also feeds cat5/11/12, weight and composition; none of those are mappable.</td></tr>
+          <tr><td><span class="pill p-warn">Mapping in two places</span></td><td><code>MarketplaceListing.config</code> and <code>SourceLaneMembership.config</code></td><td>No single owner, no version history, and edits to a live listing fork it with <code>sourceId: null</code>.</td></tr>
+          <tr><td><span class="pill p-warn">Partners can't create sources</span></td><td>admin routes and seeds only</td><td>A new partner listing never gets a <code>SourceRegistration</code> or lane membership, so it can't enter the ladder.</td></tr>
+          <tr><td><span class="pill p-warn">Two capability vocabularies</span></td><td><code>grantsCapabilities</code> (Feature keys) vs lane capabilities</td><td>What a listing "grants" and what it resolves aren't linked.</td></tr>
+          <tr><td><span class="pill p-warn">Local config drift</span></td><td>engine Doppler: <code>REJOOSE_API_URL={WIREMOCK_URL}/rejoose</code></td><td>Missing <code>$</code>, so local Carbon LCA never reaches Rejoose. Separately, <code>sandbox.rejoose.com</code> refuses connections from this network while <code>app.rejoose.com</code> answers.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="proposal">
+      <h2><span class="n">05</span>Proposal: connector definitions the engine executes</h2>
+      <p class="lede">Move the partner's work from "code we write" to "a definition they own", and teach the engine to run it. The ladder, cache, breaker, metering and logs stay exactly as they are.</p>
+
+      <h3>Three new records</h3>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Model</th><th>Key fields</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr><td><code>ConnectorDefinition</code></td><td>sourceRegistrationId, <code>version</code>, status <span class="pill p-none">draft</span> <span class="pill p-none">testing</span> <span class="pill p-none">shadow</span> <span class="pill p-ok">live</span> <span class="pill p-none">retired</span>, request template, auth spec, per-capability response mappings, match rules, resilience, cost, createdBy, reviewedBy</td><td>Immutable once out of draft. Exactly one <span class="pill p-ok">live</span> per source. Replaces both <code>config.connectorMapping</code> copies.</td></tr>
+          <tr><td><code>ConnectorCredential</code></td><td>sourceRegistrationId, scope <code>PARTNER</code> | <code>SUBSCRIBER</code>, subscriberOrgId?, environment sandbox/production, ciphertext, version, last checked</td><td>Generalizes <code>SourceCredentialVerification</code>. <code>SUBSCRIBER</code> scope is BYOC: a customer's own Rejoose contract.</td></tr>
+          <tr><td><code>ConnectorTestRun</code></td><td>definition version, environment, assets, per-asset status/latency/checks, pass rate, ranAt</td><td>Evidence for review; "suite ≥ 90% on this version" becomes checkable.</td></tr>
+        </tbody>
+      </table></div>
+
+      <h3>One generic adapter in the engine</h3>
+      <p>Add a factory case <code>http-connector-adapter</code>. For a registration with that module it:</p>
+      <ol>
+        <li>Loads the live <code>ConnectorDefinition</code> (cached per process, invalidated on publish).</li>
+        <li><code>canResolve</code>: checks the query's capability is mapped and the required asset fields exist.</li>
+        <li>Resolves credentials: subscriber credential for the calling org if present, else the partner credential, else fail with <code>no_api_key</code>. Decryption moves into a shared package so the engine can do it (it needs <code>SOURCE_CREDENTIAL_ENCRYPTION_KEY</code>).</li>
+        <li>Renders the request template, applies the SSRF guard (public https, pinned DNS, no redirects) and the definition's timeout and retry policy.</li>
+        <li>Applies the response mapping to build a <code>SourceResultV0</code> (the Source SDK contract already exists, v0.1.0) with one entry per mapped capability, then derives grounding from the match rules.</li>
+      </ol>
+
+<pre><span class="c">// ConnectorDefinition v3 for Rejoose, expressed declaratively (what rejoose-adapter does in code today)</span>
+{
+  <span class="k">"request"</span>: {
+    "method": "POST",
+    "url": "{{env.EPRODUCT_URL | default(env.ENVIRONMENT == 'production' ? 'https://app.rejoose.com/api/v3/products' : 'https://sandbox.rejoose.com/api/v3/products')}}",
+    "auth": { "type": "bearer", "secret": "API_KEY" },
+    "body": { "products": [{
+      "manufacturer_part_number": "{{asset.mpn}}", "external_id": "{{asset.mpn}}",
+      "brand": "{{asset.vendor | trim | max(64)}}", "model_name": "{{asset.model | max(128)}}",
+      "category": "{{asset.category | categoryMaster('rejoose') | sandboxRemap}}",
+      "country_code": "{{org.countryCode | default('US')}}" }] }
+  },
+  <span class="k">"responses"</span>: {
+    "carbon.cat1_2": { "path": "$.data[0].total_kg_co2_eq", "unit": "kg_co2e", "required": true },
+    "carbon.cat5":   { "path": "$.data[0].end_of_life_kg_co2_eq", "unit": "kg_co2e" },
+    "metal.weight":  { "path": ["$.data[0].weight_kg", "$.data[0].weightKg"], "unit": "kg" },
+    "carbon.cat11":  { "copyFrom": "carbon.cat1_2" },
+    "carbon.cat12":  { "copyFrom": "carbon.cat5" }
+  },
+  <span class="k">"match"</span>: {
+    "assured": "$.data[0].product_match == true",
+    "consensus": "$.data[0].data_match == true",
+    "otherwise": "noMatch"
+  },
+  <span class="k">"resilience"</span>: { "timeoutMs": 30000, "maxAttempts": 1, "circuitBreaker": { "failures": 5, "halfOpenMs": 120000 } },
+  <span class="k">"cost"</span>: { "perCallUsd": 0.0, "cacheIdentity": ["asset.mpn", "asset.vendor"] }
+}</pre>
+
+      <h3>Tests that prove production</h3>
+      <p>The tester should call <code>POST /v1/resolve</code> with <code>sourceSlugs: [slug]</code>, <code>connectorVersion</code> and <code>dryRun: true</code> (no cache write, no usage ledger, no durable placement). Then the same code path, keys and SSRF guard run in test and in production, and the result shows the real IQ the ladder would assign.</p>
+
+      <h3>What stays as code</h3>
+      <div class="grid2">
+        <div class="panel"><h4>Good fit for a definition</h4><ul><li>One request per asset, one JSON response</li><li>Bearer, header key, query key, or no auth</li><li>Field picks, unit conversions, copies, fallbacks</li><li>Match flags that map to grounding</li></ul></div>
+        <div class="panel"><h4>Keep as code adapters</h4><ul><li>Multi-step calls (Tracenable search then 3 GETs)</li><li>Blends inside one source (Keepa sold + listing)</li><li>LLM phases and votes (OpenRouter)</li><li>Search-and-extract pipelines (our IQ-1 sources)</li></ul></div>
+      </div>
+    </section>
+
+    <section id="rollout">
+      <h2><span class="n">06</span>Rollout</h2>
+      <p class="lede">Each phase ships on its own and leaves production no worse.</p>
+      <div class="phase"><div class="tag">Phase 0</div><div><h4>Fix the ground</h4><p>Correct the engine's local <code>REJOOSE_API_URL</code>; confirm sandbox access and static egress IPs with Rejoose; move credential decryption into a shared package the engine can import.</p></div></div>
+      <div class="phase"><div class="tag">Phase 1</div><div><h4>Generic adapter, run in shadow</h4><p>Build <code>http-connector-adapter</code> and <code>ConnectorDefinition</code>. Express Rejoose as a definition and run it in shadow next to <code>rejoose-adapter</code> (log both, serve the old one). Ship when the two agree on the reference fleet.</p></div></div>
+      <div class="phase"><div class="tag">Phase 2</div><div><h4>Tester through the engine</h4><p>Switch the LIQ-1321 tester to <code>/v1/resolve</code> dry runs; store <code>ConnectorTestRun</code>; generalize mapping to every capability the source has a lane membership for.</p></div></div>
+      <div class="phase"><div class="tag">Phase 3</div><div><h4>Partner-created sources</h4><p>Creating a connector listing creates a <code>SourceRegistration</code> (<code>http-connector-adapter</code>, IQ ceiling set by Layer IQ), lane memberships for mapped capabilities, and a draft definition. Publish = review + roster + promote version to live.</p></div></div>
+      <div class="phase"><div class="tag">Phase 4</div><div><h4>Bring your own contract</h4><p>Subscriber-scoped credentials: a customer with their own Rejoose contract enters their key; the engine uses it for that org, the cache identity includes the credential scope, and billing follows the BYOC route.</p></div></div>
+    </section>
+
+    <section id="questions">
+      <h2><span class="n">07</span>Questions for Mike</h2>
+      <ol class="qs">
+        <li><b>Who owns the IQ ceiling for a partner connector?</b> Proposal: Layer IQ sets it at review; the definition can only earn up to it via match rules and assurance markers.</li>
+        <li><b>Cross-org cache with partner keys.</b> If a partner's key returns data a different customer's subscription paid for, can TYPE-cache sharing continue, or does <code>cacheIdentity</code> need the credential scope?</li>
+        <li><b>Template language.</b> A small safe expression set (paths, defaults, trim, max, unit math, categoryMaster) vs. a sandboxed transform function (e.g. QuickJS) for edge cases. The first is reviewable; the second is flexible.</li>
+        <li><b>Shadow cost.</b> During shadow, partner calls cost the partner money and us latency. Fixed window (7 days), sample rate, or partner opt-in?</li>
+        <li><b>Engine access to secrets.</b> Is it acceptable for the resolution engine to hold <code>SOURCE_CREDENTIAL_ENCRYPTION_KEY</code>, or should the API decrypt and pass short-lived credentials per request?</li>
+        <li><b>One source per listing.</b> <code>MarketplaceListing.sourceId</code> is unique. Do bundles of connectors (one partner, several endpoints) need many-to-many?</li>
+        <li><b>Retire <code>rejoose-adapter</code>?</b> After phase 1 agrees in shadow, do we cut Rejoose over to its definition and delete the class, or keep both?</li>
+      </ol>
+    </section>
+
+    <section id="refs">
+      <h2><span class="n">08</span>File references</h2>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Area</th><th>Files</th></tr></thead>
+        <tbody>
+          <tr><td>Route + schema</td><td><code>apps/resolution-engine/src/routes/resolve.ts</code>, <code>resolution-schemas.ts</code>, <code>lib/jwt-validate.ts</code></td></tr>
+          <tr><td>Resolve module</td><td><code>modules/resolution/index.ts</code>, <code>lanes/run-generic-lane.ts</code>, <code>lanes/load-eligible-sources.ts</code>, <code>lanes/execute-iq-rungs.ts</code>, <code>consensus/blend-consensus.ts</code></td></tr>
+          <tr><td>Adapters</td><td><code>adapters/types.ts</code>, <code>adapter-factory.ts</code>, <code>registry.ts</code>, <code>resilient-source-adapter.ts</code>, <code>grounding-trust.ts</code>, <code>stub-source-adapter.ts</code></td></tr>
+          <tr><td>Rejoose</td><td><code>adapters/rejoose-source-adapter.ts</code>, <code>adapters/normalize/rejoose-source-result.ts</code>, <code>packages/rejoose/src/*</code>, <code>apps/api/lib/rejoose/rejoose-resolution-engine.ts</code></td></tr>
+          <tr><td>Lanes + capabilities</td><td><code>packages/types/resolve-lanes.ts</code>, <code>packages/types/capability.ts</code>, <code>packages/source-sdk/src/contract.ts</code></td></tr>
+          <tr><td>Data model + seeds</td><td><code>packages/database/prisma/schema.prisma</code>, <code>iq-trust-seed-data.ts</code>, <code>seed-marketplace.ts</code>, <code>source-verification.ts</code></td></tr>
+          <tr><td>LIQ-1321</td><td><code>packages/types/connector-mapping.ts</code>, <code>apps/api/lib/partner-console/listing-connector-*.ts</code>, <code>connector-url-guard.ts</code></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <footer>Based on a read of the Layer-IQ repository on Oct 22, 2026. Line-level references are in the investigation notes; behaviour described here was not re-verified against a running environment.</footer>
+  </main>
+</div>
+<script>
+  (function () {
+    var btn = document.getElementById('themeBtn');
+    var root = document.documentElement;
+    try { var saved = localStorage.getItem('connectors-theme'); if (saved) root.dataset.theme = saved; } catch (e) {}
+    btn.addEventListener('click', function () {
+      var dark = root.dataset.theme ? root.dataset.theme === 'dark' : window.matchMedia('(prefers-color-scheme: dark)').matches;
+      root.dataset.theme = dark ? 'light' : 'dark';
+      try { localStorage.setItem('connectors-theme', root.dataset.theme); } catch (e) {}
+    });
+  })();
+</script>
+</body>
+</html>

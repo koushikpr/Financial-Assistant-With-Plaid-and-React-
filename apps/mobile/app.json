@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Finance OS",
+    "slug": "finance-os",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "financeos",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "app.financeos.mobile",
+      "entitlements": {
+        "com.apple.security.application-groups": [
+          "group.app.financeos.mobile"
+        ]
+      },
+      "infoPlist": {
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "android": {
+      "package": "app.financeos.mobile"
+    }
+  }
+}

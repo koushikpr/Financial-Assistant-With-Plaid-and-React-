@@ -1,0 +1,595 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partner Listing Editor</title>
+<style>
+  :root {
+    --bg: #f4f6fa; --card: #ffffff; --muted-bg: #f1f4f9; --line: #e3e8ef; --line-soft: #eef1f6;
+    --fg: #0f172a; --fg-2: #334155; --muted: #64748b; --faint: #94a3b8;
+    --emerald: #10b981; --emerald-soft: #e7f8f1; --emerald-text: #047857;
+    --sky: #0ea5e9; --sky-soft: #e6f5fd; --sky-text: #0369a1;
+    --violet: #8b5cf6; --violet-soft: #f1ecfe; --violet-text: #6d28d9;
+    --amber: #f59e0b; --amber-soft: #fef5e4; --amber-text: #b45309;
+    --rose: #e11d48; --rose-soft: #fde9ee; --rose-text: #be123c;
+    --code-bg: #0f172a; --code-fg: #e2e8f0; --code-key: #7dd3fc; --code-str: #86efac; --code-num: #fcd34d; --code-dim: #64748b;
+    --shadow: 0 1px 2px rgba(15,23,42,.04), 0 4px 16px rgba(15,23,42,.05);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b1120; --card: #111827; --muted-bg: #1a2233; --line: #263044; --line-soft: #1d2638;
+      --fg: #f1f5f9; --fg-2: #cbd5e1; --muted: #94a3b8; --faint: #64748b;
+      --emerald-soft: #0b2e24; --emerald-text: #6ee7b7; --sky-soft: #0b2536; --sky-text: #7dd3fc;
+      --violet-soft: #221a3d; --violet-text: #c4b5fd; --amber-soft: #2e230b; --amber-text: #fcd34d;
+      --rose-soft: #33121c; --rose-text: #fda4af; --code-bg: #060a14;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b1120; --card: #111827; --muted-bg: #1a2233; --line: #263044; --line-soft: #1d2638;
+    --fg: #f1f5f9; --fg-2: #cbd5e1; --muted: #94a3b8; --faint: #64748b;
+    --emerald-soft: #0b2e24; --emerald-text: #6ee7b7; --sky-soft: #0b2536; --sky-text: #7dd3fc;
+    --violet-soft: #221a3d; --violet-text: #c4b5fd; --amber-soft: #2e230b; --amber-text: #fcd34d;
+    --rose-soft: #33121c; --rose-text: #fda4af; --code-bg: #060a14;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .page { max-width: 1440px; margin: 0 auto; padding: 32px 24px 80px; }
+  .doc-head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; margin-bottom: 28px; }
+  .doc-head h1 { margin: 0; font-size: 28px; letter-spacing: -.02em; }
+  .doc-head p { margin: 4px 0 0; color: var(--muted); max-width: 760px; }
+  .theme-btn { border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 10px; padding: 8px 14px; font: inherit; cursor: pointer; }
+  .principles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-bottom: 40px; }
+  .principle { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; box-shadow: var(--shadow); }
+  .principle b { display: block; font-size: 13px; }
+  .principle span { color: var(--muted); font-size: 12.5px; }
+
+  .board { margin-bottom: 56px; }
+  .board-label { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+  .board-label .num { font: 700 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--violet-text); background: var(--violet-soft); padding: 5px 8px; border-radius: 6px; }
+  .board-label h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+  .board-label p { margin: 0; color: var(--muted); font-size: 13px; }
+  .frame { background: var(--bg); border: 1px solid var(--line); border-radius: 18px; overflow: hidden; box-shadow: 0 12px 40px rgba(15,23,42,.08); }
+
+  /* App chrome */
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-bottom: 1px solid var(--line); background: var(--card); }
+  .crumb { color: var(--muted); font-size: 13px; }
+  .crumb b { color: var(--fg); }
+  .grow { flex: 1; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 9px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .pill .dot { width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
+  .p-emerald { background: var(--emerald-soft); color: var(--emerald-text); }
+  .p-sky { background: var(--sky-soft); color: var(--sky-text); }
+  .p-violet { background: var(--violet-soft); color: var(--violet-text); }
+  .p-amber { background: var(--amber-soft); color: var(--amber-text); }
+  .p-rose { background: var(--rose-soft); color: var(--rose-text); }
+  .p-slate { background: var(--muted-bg); color: var(--muted); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; border-radius: 10px; padding: 7px 13px; font: 600 13px/1.2 inherit; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: default; white-space: nowrap; }
+  .btn.primary { background: var(--emerald); border-color: var(--emerald); color: #fff; }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+  .btn.sm { padding: 4px 9px; font-size: 12px; border-radius: 8px; }
+  .btn[disabled] { opacity: .45; }
+
+  .editor { display: grid; grid-template-columns: 228px minmax(0, 1fr); min-height: 640px; }
+  .rail { border-right: 1px solid var(--line); background: var(--card); padding: 18px 14px; }
+  .rail h4 { margin: 0 0 4px; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .meter { height: 6px; border-radius: 99px; background: var(--muted-bg); overflow: hidden; margin: 8px 0 4px; }
+  .meter i { display: block; height: 100%; background: var(--emerald); border-radius: 99px; }
+  .rail small { color: var(--muted); font-size: 12px; }
+  .nav { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 2px; }
+  .nav li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; font-size: 13px; color: var(--fg-2); }
+  .nav li.on { background: var(--muted-bg); color: var(--fg); font-weight: 600; }
+  .nav .ic { width: 20px; height: 20px; border-radius: 6px; display: grid; place-items: center; font-size: 11px; font-weight: 700; flex: none; }
+  .nav .state { margin-left: auto; font-size: 11px; }
+  .nav .group { margin: 12px 10px 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); padding: 0; }
+  .env { margin-top: 18px; padding: 10px; border-radius: 12px; background: var(--muted-bg); font-size: 12px; color: var(--muted); }
+  .env .seg { display: flex; background: var(--card); border-radius: 8px; padding: 2px; margin-top: 6px; }
+  .env .seg span { flex: 1; text-align: center; padding: 4px 0; border-radius: 6px; font-weight: 600; font-size: 12px; }
+  .env .seg span.on { background: var(--amber-soft); color: var(--amber-text); }
+
+  .main { padding: 22px 24px; min-width: 0; }
+  .main-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+  .main-head h3 { margin: 0; font-size: 20px; letter-spacing: -.01em; }
+  .main-head p { margin: 2px 0 0; color: var(--muted); font-size: 13px; max-width: 640px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: var(--shadow); }
+  .card + .card { margin-top: 14px; }
+  .card-h { display: flex; align-items: start; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+  .card-h b { font-size: 14.5px; }
+  .card-h span.sub { display: block; color: var(--muted); font-size: 12.5px; font-weight: 400; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; }
+  label.f { display: block; font-size: 12px; font-weight: 600; color: var(--fg-2); margin-bottom: 5px; }
+  .input { border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; background: var(--card); color: var(--fg); font-size: 13px; display: flex; align-items: center; gap: 8px; min-height: 36px; }
+  .input.mono, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; }
+  .input .addon { color: var(--muted); border-right: 1px solid var(--line); padding-right: 8px; margin-right: 2px; }
+  .input .end { margin-left: auto; color: var(--muted); font-size: 12px; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .field + .field { margin-top: 12px; }
+  .seg2 { display: inline-flex; background: var(--muted-bg); border-radius: 10px; padding: 3px; }
+  .seg2 span { padding: 5px 11px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .seg2 span.on { background: var(--card); color: var(--fg); box-shadow: 0 1px 2px rgba(15,23,42,.08); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; padding: 8px 10px; border-bottom: 1px solid var(--line); background: var(--muted-bg); }
+  td { padding: 9px 10px; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+  tr:last-child td { border-bottom: 0; }
+  .tbl { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .right { text-align: right; }
+  .muted { color: var(--muted); }
+  .arrow { color: var(--faint); text-align: center; width: 28px; }
+  .tag { display: inline-block; font: 600 10.5px/1 ui-monospace, Menlo, monospace; padding: 3px 6px; border-radius: 5px; background: var(--muted-bg); color: var(--fg-2); }
+  .req { color: var(--rose-text); font-weight: 700; margin-left: 3px; }
+
+  pre.code { margin: 0; background: var(--code-bg); color: var(--code-fg); border-radius: 12px; padding: 14px 16px; font: 12px/1.65 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-x: auto; white-space: pre; }
+  .k { color: var(--code-key); } .s { color: var(--code-str); } .n { color: var(--code-num); } .d { color: var(--code-dim); }
+  .hl { background: rgba(16,185,129,.18); border-radius: 3px; outline: 1px solid rgba(16,185,129,.4); }
+  .hl-a { background: rgba(245,158,11,.2); border-radius: 3px; outline: 1px solid rgba(245,158,11,.45); }
+
+  .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .checks li { display: flex; align-items: start; gap: 10px; font-size: 13px; }
+  .checks .st { width: 20px; height: 20px; border-radius: 99px; display: grid; place-items: center; font-size: 11px; font-weight: 800; flex: none; margin-top: 1px; }
+  .ok { background: var(--emerald-soft); color: var(--emerald-text); }
+  .warn { background: var(--amber-soft); color: var(--amber-text); }
+  .bad { background: var(--rose-soft); color: var(--rose-text); }
+  .idle { background: var(--muted-bg); color: var(--muted); }
+  .checks small { display: block; color: var(--muted); font-size: 12px; }
+
+  .stepper { display: flex; align-items: center; gap: 0; margin: 4px 0 2px; }
+  .stepper .s { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .stepper .s .b { width: 24px; height: 24px; border-radius: 99px; display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+  .stepper .s.done { color: var(--fg); } .stepper .s.done .b { background: var(--emerald); color: #fff; }
+  .stepper .s.cur { color: var(--fg); } .stepper .s.cur .b { background: var(--amber-soft); color: var(--amber-text); outline: 2px solid var(--amber); }
+  .stepper .s.todo .b { background: var(--muted-bg); color: var(--muted); }
+  .stepper .bar { flex: 1; height: 2px; background: var(--line); margin: 0 10px; min-width: 24px; }
+  .stepper .bar.done { background: var(--emerald); }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: var(--shadow); }
+  .kpi small { color: var(--muted); font-size: 12px; font-weight: 500; }
+  .kpi b { display: block; font-size: 22px; letter-spacing: -.02em; margin-top: 4px; }
+  .kpi span { font-size: 11.5px; color: var(--muted); }
+
+  .note { border-left: 3px solid var(--violet); background: var(--violet-soft); border-radius: 10px; padding: 10px 12px; font-size: 12.5px; color: var(--fg-2); }
+  .note.amber { border-color: var(--amber); background: var(--amber-soft); }
+  .annot { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
+  .annot div { font-size: 12.5px; color: var(--muted); background: var(--card); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; }
+  .annot b { color: var(--fg); }
+
+  /* Storefront preview */
+  .store-tile { border: 1px solid var(--line); border-radius: 16px; padding: 16px; background: var(--card); }
+  .logo { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; color: #fff; background: linear-gradient(135deg, #10b981, #0ea5e9); flex: none; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .wrap { flex-wrap: wrap; }
+  .gap6 { gap: 6px; }
+  .spark { display: flex; align-items: end; gap: 3px; height: 34px; }
+  .spark i { display: block; width: 8px; border-radius: 3px 3px 0 0; background: var(--emerald); opacity: .85; }
+  .spark i.f { background: var(--rose); }
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+  .tabs span { padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs span.on { color: var(--fg); border-color: var(--emerald); }
+
+  @media (max-width: 1080px) {
+    .editor { grid-template-columns: 1fr; }
+    .rail { border-right: 0; border-bottom: 1px solid var(--line); }
+    .split, .grid3 { grid-template-columns: 1fr; }
+    .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    .page { padding: 20px 16px 60px; }
+    .grid2 { grid-template-columns: 1fr; }
+    .tbl { overflow-x: auto; }
+    table { min-width: 560px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="doc-head">
+    <div>
+      <h1>Partner Listing Editor — scratchpad</h1>
+      <p>Design exploration for <span class="mono">/partner/listing-activity</span>. Today partners can only edit how a listing looks on the storefront. These screens let a partner connect their own API, map it onto the Layer IQ canonical schema, prove it works with live tests, and submit — without an engineer writing an adapter.</p>
+    </div>
+    <button class="theme-btn" type="button" onclick="toggleTheme()">Toggle light / dark</button>
+  </header>
+
+  <section class="principles" aria-label="Design principles">
+    <div class="principle"><b>Self-serve, not self-certify</b><span>Partners configure and test everything; Layer IQ still approves before a listing goes live (DRAFT → PILOT → ACTIVE stays).</span></div>
+    <div class="principle"><b>Canonical is the contract</b><span>Partners map into our lanes and capabilities (price.used_retail, carbon.cat1_2, metal.weight…), never the other way round.</span></div>
+    <div class="principle"><b>Sandbox first</b><span>Every screen works against a sandbox environment. Live credentials unlock only after the test suite passes.</span></div>
+    <div class="principle"><b>Secrets never round-trip</b><span>Credentials are write-only: stored encrypted, shown masked, rotatable. Rotation resets verification, as it does today.</span></div>
+  </section>
+
+  <!-- ============ 1. Storefront ============ -->
+  <section class="board">
+    <div class="board-label"><span class="num">01</span><div><h2>Storefront</h2><p>Today's visual editor, kept as the first section. Only the layout of the shell changes.</p></div></div>
+    <div class="frame">
+      <div class="topbar">
+        <span class="crumb">My listings / <b>EcoTrace LCA API</b></span>
+        <span class="pill p-slate"><span class="dot"></span>Draft</span>
+        <span class="grow"></span>
+        <span class="btn ghost">Delete draft</span>
+        <span class="btn">Save draft</span>
+        <span class="btn primary" aria-disabled="true">Submit for review</span>
+      </div>
+      <div class="editor">
+        <aside class="rail">
+          <h4>Readiness</h4>
+          <div class="meter"><i style="width:58%"></i></div>
+          <small>58% · 3 of 6 sections ready</small>
+          <ul class="nav">
+            <li class="group">Listing</li>
+            <li class="on"><span class="ic ok">✓</span>Storefront<span class="state muted">Ready</span></li>
+            <li><span class="ic ok">✓</span>Pricing<span class="state muted">Ready</span></li>
+            <li class="group">Integration</li>
+            <li><span class="ic ok">✓</span>Connection<span class="state muted">Key check</span></li>
+            <li><span class="ic warn">!</span>Mapping<span class="state muted">1 issue</span></li>
+            <li><span class="ic idle">·</span>Tests<span class="state muted">Not run</span></li>
+            <li class="group">Go live</li>
+            <li><span class="ic idle">·</span>Review &amp; publish</li>
+          </ul>
+          <div class="env">Environment
+            <div class="seg"><span class="on">Sandbox</span><span>Live</span></div>
+            <div class="hint">Live unlocks after tests pass.</div>
+          </div>
+        </aside>
+        <div class="main">
+          <div class="main-head">
+            <div><h3>Storefront</h3><p>What customers see in the marketplace. Name, description, category, tags, logo and terms.</p></div>
+            <span class="seg2"><span class="on">Tile</span><span>Listing page</span></span>
+          </div>
+          <div class="split">
+            <div class="card">
+              <div class="field"><label class="f">Listing name</label><div class="input">EcoTrace LCA API<span class="end">16 / 60</span></div></div>
+              <div class="field"><label class="f">About</label><div class="input" style="min-height:76px;align-items:start">Product-level embodied carbon (Scope 3 Cat 1+2) for IT hardware, from ISO 14067 LCAs. Returns kg CO₂e per unit with method and confidence.</div></div>
+              <div class="grid2" style="margin-top:12px">
+                <div><label class="f">Listing type</label><div class="input">Data source<span class="end">▾</span></div></div>
+                <div><label class="f">Terms URL</label><div class="input mono">ecotrace.io/terms</div></div>
+              </div>
+              <div class="field"><label class="f">Tags <span class="muted">(max 4)</span></label><div class="row wrap gap6"><span class="pill p-sky">Carbon</span><span class="pill p-sky">LCA</span><span class="pill p-sky">ISO 14067</span><span class="btn sm">+ Tag</span></div></div>
+              <div class="field"><label class="f">Logo</label><div class="row"><span class="logo">ET</span><span class="btn sm">Replace</span><span class="hint" style="margin:0">SVG or PNG, square, light + dark</span></div></div>
+            </div>
+            <div>
+              <div class="store-tile">
+                <div class="row"><span class="logo">ET</span><div><b>EcoTrace LCA API</b><div class="muted" style="font-size:12px">by EcoTrace · Data source</div></div><span class="grow"></span><span class="pill p-emerald">IQ 4</span></div>
+                <p style="font-size:13px;color:var(--fg-2);margin:12px 0">Product-level embodied carbon (Scope 3 Cat 1+2) for IT hardware, from ISO 14067 LCAs.</p>
+                <div class="row wrap gap6"><span class="tag">carbon.cat1_2</span><span class="tag">metal.weight</span></div>
+                <div class="row" style="margin-top:14px;justify-content:space-between"><span class="muted" style="font-size:12px">$0.04 per result</span><span class="btn sm primary">Subscribe</span></div>
+              </div>
+              <div class="note" style="margin-top:12px"><b>New:</b> the capability tags on the tile now come from the Mapping section, not a free-text picker — customers only see fields the partner has actually mapped and tested.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. Connection ============ -->
+  <section class="board">
+    <div class="board-label"><span class="num">02</span><div><h2>Connection</h2><p>Where we call them, how we authenticate, and the keys they use to call us.</p></div></div>
+    <div class="frame">
+      <div class="topbar"><span class="crumb">My listings / EcoTrace LCA API / <b>Connection</b></span><span class="grow"></span><span class="btn">Save</span></div>
+      <div class="editor">
+        <aside class="rail">
+          <h4>Verification</h4>
+          <div class="stepper" style="flex-direction:column;align-items:start;gap:10px;margin-top:10px">
+            <div class="s done"><span class="b">1</span>Linked<span class="muted" style="font-weight:400;font-size:11.5px">· creds stored</span></div>
+            <div class="s cur"><span class="b">2</span>Key check<span class="muted" style="font-weight:400;font-size:11.5px">· valid 27 days</span></div>
+            <div class="s todo"><span class="b">3</span>Roster<span class="muted" style="font-weight:400;font-size:11.5px">· Layer IQ</span></div>
+          </div>
+          <div class="hint" style="margin-top:14px">Same three states as the admin verification flow today (LINKED → KEY_CHECK → ROSTER). Partners drive steps 1–2; Layer IQ confirms 3.</div>
+        </aside>
+        <div class="main">
+          <div class="main-head"><div><h3>Connection</h3><p>Point Layer IQ at your API. Use your sandbox first; add live credentials when you're ready to go live.</p></div><span class="seg2"><span class="on">Sandbox</span><span>Live</span></span></div>
+
+          <div class="card">
+            <div class="card-h"><b>Endpoint<span class="sub">Base URL plus one operation per capability you offer.</span></b><span class="pill p-emerald"><span class="dot"></span>Reachable · 212 ms</span></div>
+            <div class="grid2">
+              <div><label class="f">Base URL</label><div class="input mono"><span class="addon">https://</span>sandbox.api.ecotrace.io/v2</div></div>
+              <div class="grid2">
+                <div><label class="f">Timeout</label><div class="input">4,000<span class="end">ms</span></div></div>
+                <div><label class="f">Rate limit</label><div class="input">20<span class="end">req/s</span></div></div>
+              </div>
+            </div>
+            <div class="tbl" style="margin-top:14px">
+              <table>
+                <thead><tr><th>Capability</th><th>Method</th><th>Path</th><th>Batch</th><th class="right">Status</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="tag">carbon.cat1_2</span></td><td class="mono">POST</td><td class="mono">/lca/lookup</td><td>Up to 50</td><td class="right"><span class="pill p-emerald">200 OK</span></td></tr>
+                  <tr><td><span class="tag">metal.weight</span></td><td class="mono">GET</td><td class="mono">/products/{sku}/mass</td><td class="muted">Single</td><td class="right"><span class="pill p-emerald">200 OK</span></td></tr>
+                  <tr><td colspan="5"><span class="btn sm">+ Add operation</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="grid2" style="margin-top:14px">
+            <div class="card">
+              <div class="card-h"><b>How we authenticate<span class="sub">Credentials we send to your API.</span></b></div>
+              <div class="seg2" style="margin-bottom:12px"><span class="on">API key header</span><span>Bearer token</span><span>OAuth client credentials</span></div>
+              <div class="field"><label class="f">Header name</label><div class="input mono">X-EcoTrace-Key</div></div>
+              <div class="field"><label class="f">Sandbox key</label><div class="input mono">•••• •••• •••• 9f2c<span class="end">Encrypted · v3</span></div>
+                <div class="row gap6" style="margin-top:8px"><span class="btn sm">Rotate</span><span class="btn sm ghost">Remove</span></div>
+                <div class="hint">Write-only. Rotating resets verification to Linked until the next key check.</div></div>
+            </div>
+            <div class="card">
+              <div class="card-h"><b>Your Layer IQ keys<span class="sub">Keys you use to call Layer IQ (usage, settlement, webhooks).</span></b><span class="btn sm">+ New key</span></div>
+              <div class="tbl">
+                <table>
+                  <thead><tr><th>Key</th><th>Env</th><th>Scopes</th><th class="right">Last used</th></tr></thead>
+                  <tbody>
+                    <tr><td class="mono">liq_sbx_7Hq…</td><td><span class="pill p-amber">Sandbox</span></td><td class="muted">usage:read</td><td class="right muted">2 h ago</td></tr>
+                    <tr><td class="mono">liq_live_c41…</td><td><span class="pill p-emerald">Live</span></td><td class="muted">usage, settlement</td><td class="right muted">Never</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="field"><label class="f">Webhook</label><div class="input mono">https://hooks.ecotrace.io/layeriq<span class="end">3 events</span></div></div>
+            </div>
+          </div>
+
+          <div class="annot">
+            <div><b>Data:</b> base URL and operations live in <span class="mono">SourceRegistration.config</span> (no new column needed); credentials in <span class="mono">SourceCredentialVerification.credentialCiphertext</span>.</div>
+            <div><b>"Reachable" probe</b> is a plain HEAD/GET to the base URL. The real key check runs from the Tests section with a canonical sample, not a ping.</div>
+            <div><b>Layer IQ keys</b> reuse today's <span class="mono">ApiKey</span> + <span class="mono">WebhookEndpoint</span> models and the existing provider API keys page, embedded here.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 3. Mapping ============ -->
+  <section class="board">
+    <div class="board-label"><span class="num">03</span><div><h2>Mapping</h2><p>Request: our canonical asset → their parameters. Response: their JSON → our canonical capability fields.</p></div></div>
+    <div class="frame">
+      <div class="topbar"><span class="crumb">My listings / EcoTrace LCA API / <b>Mapping</b></span><span class="grow"></span><span class="btn">Auto-map from sample</span><span class="btn">Save</span></div>
+      <div class="main">
+        <div class="main-head">
+          <div><h3>Map to the Layer IQ canonical schema</h3><p>Pick the capability, then tell us where each value lives in your response. Required fields must be mapped before tests can pass.</p></div>
+          <span class="seg2"><span class="on">carbon.cat1_2</span><span>metal.weight</span><span>+ capability</span></span>
+        </div>
+
+        <div class="split">
+          <div>
+            <div class="card">
+              <div class="card-h"><b>Request<span class="sub">What we send you for each asset.</span></b><span class="pill p-emerald">4 / 4 mapped</span></div>
+              <div class="tbl"><table>
+                <thead><tr><th>Layer IQ field</th><th class="arrow"></th><th>Your parameter</th><th>Transform</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="tag">asset.vendor</span><span class="req">*</span></td><td class="arrow">→</td><td class="mono">manufacturer</td><td class="muted">lowercase</td></tr>
+                  <tr><td><span class="tag">asset.model</span><span class="req">*</span></td><td class="arrow">→</td><td class="mono">model_name</td><td class="muted">—</td></tr>
+                  <tr><td><span class="tag">asset.sku</span></td><td class="arrow">→</td><td class="mono">part_number</td><td class="muted">—</td></tr>
+                  <tr><td><span class="tag">asset.category</span></td><td class="arrow">→</td><td class="mono">product_class</td><td><span class="pill p-violet">Value map · 6</span></td></tr>
+                </tbody>
+              </table></div>
+            </div>
+
+            <div class="card">
+              <div class="card-h"><b>Response<span class="sub">Where each canonical value lives in your JSON.</span></b><span class="pill p-amber">1 issue</span></div>
+              <div class="tbl"><table>
+                <thead><tr><th>Canonical field</th><th class="arrow"></th><th>Your JSON path</th><th>Unit</th><th class="right">Sample</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="tag">value_kg_co2e</span><span class="req">*</span></td><td class="arrow">←</td><td class="mono">$.result.embodied.total</td><td><span class="pill p-amber">g → kg ÷1000</span></td><td class="right mono">1,650</td></tr>
+                  <tr><td><span class="tag">method</span><span class="req">*</span></td><td class="arrow">←</td><td class="mono">$.result.method</td><td class="muted">enum</td><td class="right mono">ISO_14067</td></tr>
+                  <tr><td><span class="tag">confidence</span></td><td class="arrow">←</td><td class="mono">$.result.quality.score</td><td class="muted">0–1</td><td class="right mono">0.82</td></tr>
+                  <tr><td><span class="tag">source_ref</span><span class="req">*</span></td><td class="arrow">←</td><td><span class="pill p-rose">Not mapped</span></td><td class="muted">url</td><td class="right muted">—</td></tr>
+                  <tr><td><span class="tag">as_of</span></td><td class="arrow">←</td><td class="mono">$.meta.updated_at</td><td class="muted">ISO date</td><td class="right mono">2026-08-12</td></tr>
+                </tbody>
+              </table></div>
+              <div class="note amber" style="margin-top:12px"><b>source_ref is required for carbon.cat1_2.</b> Cat 1+2 values must cite the LCA they came from so reports can show provenance. Suggested path from your sample: <span class="mono">$.result.lca_document_url</span> <span class="btn sm" style="margin-left:6px">Use suggestion</span></div>
+            </div>
+          </div>
+
+          <div>
+            <div class="card">
+              <div class="card-h"><b>Sample response<span class="sub">From your sandbox · Dell PowerEdge R750</span></b><span class="btn sm">Refresh</span></div>
+<pre class="code"><span class="d">{</span>
+  <span class="k">"result"</span>: {
+    <span class="k">"sku"</span>: <span class="s">"PE-R750-2U"</span>,
+    <span class="k">"embodied"</span>: { <span class="hl"><span class="k">"total"</span>: <span class="n">1650000</span></span>, <span class="k">"unit"</span>: <span class="s">"g"</span> },
+    <span class="hl"><span class="k">"method"</span>: <span class="s">"ISO_14067"</span></span>,
+    <span class="k">"quality"</span>: { <span class="hl"><span class="k">"score"</span>: <span class="n">0.82</span></span> },
+    <span class="hl-a"><span class="k">"lca_document_url"</span>: <span class="s">"https://ecotrace.io/lca/8812"</span></span>
+  },
+  <span class="k">"meta"</span>: { <span class="hl"><span class="k">"updated_at"</span>: <span class="s">"2026-08-12"</span></span> }
+<span class="d">}</span></pre>
+              <div class="hint">Green = mapped. Amber = suggested for an unmapped required field. Click any key to map it.</div>
+            </div>
+            <div class="card">
+              <div class="card-h"><b>Canonical output<span class="sub">What Layer IQ will store and show.</span></b></div>
+<pre class="code"><span class="d">{</span>
+  <span class="k">"capability"</span>: <span class="s">"carbon.cat1_2"</span>,
+  <span class="k">"value_kg_co2e"</span>: <span class="n">1650</span>,
+  <span class="k">"method"</span>: <span class="s">"ISO_14067"</span>,
+  <span class="k">"confidence"</span>: <span class="n">0.82</span>,
+  <span class="k">"source_ref"</span>: <span class="d">null</span>,   <span class="d">// required</span>
+  <span class="k">"as_of"</span>: <span class="s">"2026-08-12"</span>
+<span class="d">}</span></pre>
+            </div>
+          </div>
+        </div>
+
+        <div class="annot">
+          <div><b>Canonical fields per capability</b> come from <span class="mono">packages/types/capability.ts</span> (price, carbon cat1_2 / cat5 / cat11 / cat12, metal composition / weight). Partners can't add fields — they can only map into them.</div>
+          <div><b>Auto-map</b> reuses the import mapping engine (consensus column matching) on the sample JSON's keys, then shows confidence per suggestion.</div>
+          <div><b>Storage:</b> mapping is saved per listing + capability as versioned JSON (a new <span class="mono">mapping</span> block in <span class="mono">SourceLaneMembership.config</span>), so a published mapping can't change under a live listing.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 4. Tests ============ -->
+  <section class="board">
+    <div class="board-label"><span class="num">04</span><div><h2>Tests</h2><p>Single test while editing, then a suite across reference assets. The suite result is what review uses.</p></div></div>
+    <div class="frame">
+      <div class="topbar"><span class="crumb">My listings / EcoTrace LCA API / <b>Tests</b></span><span class="grow"></span><span class="pill p-amber">Sandbox</span></div>
+      <div class="main">
+        <div class="main-head">
+          <div><h3>Test your integration</h3><p>We call your API exactly as production will: canonical request in, mapped canonical value out, plus checks against our reference data.</p></div>
+          <div class="row gap6"><span class="btn">Run single test</span><span class="btn primary">Run suite · 25 assets</span></div>
+        </div>
+
+        <div class="kpis">
+          <div class="kpi"><small>Suite pass rate</small><b style="color:var(--emerald-text)">92%</b><span>23 of 25 · ≥ 90% to submit</span></div>
+          <div class="kpi"><small>p95 latency</small><b>640 ms</b><span>Timeout 4,000 ms</span></div>
+          <div class="kpi"><small>Agreement with consensus</small><b>88%</b><span>within ±20% of other sources</span></div>
+          <div class="kpi"><small>Last run</small><b>4 min ago</b><span>Mapping v7 · Sandbox</span></div>
+        </div>
+
+        <div class="split">
+          <div class="card">
+            <div class="card-h"><b>Single test<span class="sub">Pick any canonical asset; we send the mapped request.</span></b><div class="input" style="min-width:230px">Dell PowerEdge R750<span class="end">▾</span></div></div>
+            <div class="tabs"><span class="on">Request</span><span>Raw response</span><span>Canonical</span><span>Timing</span></div>
+<pre class="code"><span class="d">POST https://sandbox.api.ecotrace.io/v2/lca/lookup</span>
+<span class="k">X-EcoTrace-Key</span>: <span class="d">•••• 9f2c</span>
+<span class="k">Content-Type</span>: <span class="s">application/json</span>
+
+{ <span class="k">"manufacturer"</span>: <span class="s">"dell"</span>, <span class="k">"model_name"</span>: <span class="s">"PowerEdge R750"</span>,
+  <span class="k">"part_number"</span>: <span class="s">"PE-R750-2U"</span>, <span class="k">"product_class"</span>: <span class="s">"server"</span> }</pre>
+            <ul class="checks" style="margin-top:14px">
+              <li><span class="st ok">✓</span><div>Authenticated and reachable<small>200 OK in 312 ms</small></div></li>
+              <li><span class="st ok">✓</span><div>Response matches mapping<small>All mapped paths found; types valid</small></div></li>
+              <li><span class="st bad">✕</span><div>Required fields present<small>source_ref missing — map it in Mapping</small></div></li>
+              <li><span class="st ok">✓</span><div>Value in plausible range<small>1,650 kg CO₂e · servers 600–3,000 kg</small></div></li>
+              <li><span class="st warn">!</span><div>Agrees with consensus<small>+14% vs median of 2 other sources (within ±20%)</small></div></li>
+            </ul>
+          </div>
+
+          <div class="card">
+            <div class="card-h"><b>Suite results<span class="sub">25 reference assets across servers, storage, network, laptops.</span></b><span class="btn sm">Export CSV</span></div>
+            <div class="tbl"><table>
+              <thead><tr><th>Asset</th><th class="right">Value</th><th class="right">Δ consensus</th><th class="right">Result</th></tr></thead>
+              <tbody>
+                <tr><td>PowerEdge R750<div class="muted mono" style="font-size:11px">MOCK-DC-001</div></td><td class="right mono">1,650 kg</td><td class="right mono">+14%</td><td class="right"><span class="pill p-emerald">Pass</span></td></tr>
+                <tr><td>ProLiant DL380 Gen10<div class="muted mono" style="font-size:11px">MOCK-DC-005</div></td><td class="right mono">1,610 kg</td><td class="right mono">+6%</td><td class="right"><span class="pill p-emerald">Pass</span></td></tr>
+                <tr><td>Catalyst 6509-E<div class="muted mono" style="font-size:11px">MOCK-DC-011</div></td><td class="right mono">—</td><td class="right muted">—</td><td class="right"><span class="pill p-rose">404 · no match</span></td></tr>
+                <tr><td>MacBook Pro 14 M3 Pro<div class="muted mono" style="font-size:11px">MOCK-EU-012</div></td><td class="right mono">330 kg</td><td class="right mono">−3%</td><td class="right"><span class="pill p-emerald">Pass</span></td></tr>
+                <tr><td>OptiPlex 7090<div class="muted mono" style="font-size:11px">MOCK-EU-020</div></td><td class="right mono">1,240 kg</td><td class="right mono" style="color:var(--rose-text)">+202%</td><td class="right"><span class="pill p-amber">Outlier</span></td></tr>
+              </tbody>
+            </table></div>
+            <div style="margin-top:14px">
+              <div class="row" style="justify-content:space-between;font-size:12px" ><span class="muted">Last 10 suite runs</span><span class="muted">pass rate</span></div>
+              <div class="spark" aria-label="Pass rate trend, last 10 runs" style="margin-top:6px">
+                <i class="f" style="height:30%"></i><i class="f" style="height:42%"></i><i style="height:55%"></i><i style="height:61%"></i><i style="height:68%"></i><i style="height:74%"></i><i style="height:80%"></i><i style="height:84%"></i><i style="height:88%"></i><i style="height:92%"></i>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="annot">
+          <div><b>Key check:</b> a passing single test is what moves Connection from Linked to Key check (the state that already exists, valid 30 days). No separate "ping" button.</div>
+          <div><b>Reference assets</b> are the 20-asset mock fleet plus a few edge cases (unknown model, chassis gear), so partners see real misses like the 6509-E above.</div>
+          <div><b>Consensus check</b> reuses the resolver's exclusion reasons (relative MAD threshold, no finite value) so partners see exactly why production would skip them.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 5. Review & publish ============ -->
+  <section class="board">
+    <div class="board-label"><span class="num">05</span><div><h2>Review &amp; publish</h2><p>One page that says what's blocking, what Layer IQ will check, and what changed since the last version.</p></div></div>
+    <div class="frame">
+      <div class="topbar"><span class="crumb">My listings / EcoTrace LCA API / <b>Review &amp; publish</b></span><span class="grow"></span><span class="btn primary" disabled>Submit for review</span></div>
+      <div class="main">
+        <div class="stepper" style="margin-bottom:18px">
+          <div class="s done"><span class="b">✓</span>Draft</div><div class="bar done"></div>
+          <div class="s cur"><span class="b">2</span>Ready to submit</div><div class="bar"></div>
+          <div class="s todo"><span class="b">3</span>In review (Pilot)</div><div class="bar"></div>
+          <div class="s todo"><span class="b">4</span>Live</div>
+        </div>
+        <div class="split">
+          <div class="card">
+            <div class="card-h"><b>Submission checklist<span class="sub">Everything must be green to submit.</span></b><span class="pill p-amber">1 blocking</span></div>
+            <ul class="checks">
+              <li><span class="st ok">✓</span><div>Storefront complete<small>Name, about, type, logo, terms</small></div></li>
+              <li><span class="st ok">✓</span><div>Pricing set<small>$0.04 per result · commission set by Layer IQ</small></div></li>
+              <li><span class="st ok">✓</span><div>Connection verified<small>Key check passed 3 days ago · valid 27 more days</small></div></li>
+              <li><span class="st bad">✕</span><div>Required fields mapped<small>carbon.cat1_2 → source_ref <a href="#" style="color:var(--emerald-text)">Fix in Mapping</a></small></div></li>
+              <li><span class="st ok">✓</span><div>Test suite ≥ 90%<small>92% on mapping v7</small></div></li>
+              <li><span class="st idle">·</span><div>Live credentials added<small>Optional before review; required before Live</small></div></li>
+            </ul>
+          </div>
+          <div>
+            <div class="card">
+              <div class="card-h"><b>Layer IQ review<span class="sub">What our team checks during Pilot.</span></b></div>
+              <ul class="checks">
+                <li><span class="st idle">1</span><div>Roster / vendor confirmation<small>Moves Connection to Roster</small></div></li>
+                <li><span class="st idle">2</span><div>Assurance evidence<small>ISO 14064, ISAE 3000, R2, e-Stewards… (upload in Storefront)</small></div></li>
+                <li><span class="st idle">3</span><div>IQ level assigned<small>Catalog-managed; shown on the tile</small></div></li>
+                <li><span class="st idle">4</span><div>Shadow traffic<small>Your API answers real lookups for 7 days without being billed or shown</small></div></li>
+              </ul>
+            </div>
+            <div class="card">
+              <div class="card-h"><b>Versions</b><span class="btn sm">Compare</span></div>
+              <div class="tbl"><table>
+                <thead><tr><th>Version</th><th>Change</th><th class="right">Suite</th></tr></thead>
+                <tbody>
+                  <tr><td class="mono">v7 · draft</td><td>Unit transform g → kg</td><td class="right"><span class="pill p-emerald">92%</span></td></tr>
+                  <tr><td class="mono">v6</td><td>Added metal.weight operation</td><td class="right"><span class="pill p-amber">74%</span></td></tr>
+                  <tr><td class="mono">v5</td><td>Initial carbon mapping</td><td class="right"><span class="pill p-rose">42%</span></td></tr>
+                </tbody>
+              </table></div>
+            </div>
+          </div>
+        </div>
+        <div class="annot">
+          <div><b>Lifecycle unchanged:</b> partners can still only move DRAFT → PILOT (Submit) and PILOT → DRAFT (Withdraw). ACTIVE remains admin-only.</div>
+          <div><b>Editing a live listing</b> creates a new draft version; the live mapping keeps serving until the new version passes review.</div>
+          <div><b>Shadow traffic</b> uses <span class="mono">ResolutionLog</span> with a non-billable flag, so partners see production-shaped results before billing starts.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 6. Listing activity ============ -->
+  <section class="board">
+    <div class="board-label"><span class="num">06</span><div><h2>Listing activity (live)</h2><p>The page this route is named for. Today it only shows the listings grid; the activity API exists but isn't used.</p></div></div>
+    <div class="frame">
+      <div class="topbar"><span class="crumb"><b>Listing activity</b></span><span class="grow"></span><span class="seg2"><span>7d</span><span class="on">30d</span><span>90d</span></span></div>
+      <div class="main">
+        <div class="kpis">
+          <div class="kpi"><small>Billable results</small><b>48,210</b><span>+18% vs prior 30d</span></div>
+          <div class="kpi"><small>Partner payable</small><b>$1,736</b><span>after commission · settles Nov 1</span></div>
+          <div class="kpi"><small>Error rate</small><b style="color:var(--emerald-text)">0.6%</b><span>p95 410 ms</span></div>
+          <div class="kpi"><small>Excluded by consensus</small><b style="color:var(--amber-text)">3.1%</b><span>mostly relative MAD</span></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><b>Your listings</b><span class="btn sm primary">+ New listing</span></div>
+          <div class="tbl"><table>
+            <thead><tr><th>Listing</th><th>Status</th><th>Health</th><th class="right">Results (30d)</th><th class="right">Payable</th></tr></thead>
+            <tbody>
+              <tr><td><div class="row"><span class="logo" style="width:28px;height:28px;border-radius:8px;font-size:11px">ET</span>EcoTrace LCA API</div></td><td><span class="pill p-emerald"><span class="dot"></span>Live</span></td><td><span class="pill p-emerald">Healthy</span></td><td class="right mono">41,980</td><td class="right mono">$1,511</td></tr>
+              <tr><td><div class="row"><span class="logo" style="width:28px;height:28px;border-radius:8px;font-size:11px">ET</span>EcoTrace Metals</div></td><td><span class="pill p-sky"><span class="dot"></span>In review</span></td><td><span class="pill p-amber">Shadow · day 4/7</span></td><td class="right mono">6,230</td><td class="right muted">not billed</td></tr>
+              <tr><td><div class="row"><span class="logo" style="width:28px;height:28px;border-radius:8px;font-size:11px">ET</span>EcoTrace Cat 5</div></td><td><span class="pill p-slate"><span class="dot"></span>Draft</span></td><td><span class="pill p-rose">Key check expired</span></td><td class="right muted">—</td><td class="right muted">—</td></tr>
+            </tbody>
+          </table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-h"><b>Open questions for product<span class="sub">Decisions the build needs before tickets are cut.</span></b></div>
+    <ul class="checks">
+      <li><span class="st idle">1</span><div>Do partners map <b>request</b> fields too, or do we always send the full canonical asset and let them parse it? (Designs assume both, with request mapping optional.)</div></li>
+      <li><span class="st idle">2</span><div>Suite threshold: is 90% pass + ±20% consensus agreement right for every lane, or should carbon be stricter than price (which blends)?</div></li>
+      <li><span class="st idle">3</span><div>Shadow traffic: who pays the partner's API cost during the 7-day shadow window?</div></li>
+      <li><span class="st idle">4</span><div>OAuth client credentials: in scope for v1, or API key + Bearer only?</div></li>
+      <li><span class="st idle">5</span><div>Storage: keep mapping in <span class="mono">SourceLaneMembership.config</span>, or add a dedicated versioned <span class="mono">SourceMapping</span> table (cleaner history and diffs)?</div></li>
+    </ul>
+  </section>
+
+</div>
+<script>
+  function toggleTheme() {
+    var root = document.documentElement;
+    var dark = root.dataset.theme
+      ? root.dataset.theme === 'dark'
+      : window.matchMedia('(prefers-color-scheme: dark)').matches;
+    root.dataset.theme = dark ? 'light' : 'dark';
+  }
+</script>
+</body>
+</html>

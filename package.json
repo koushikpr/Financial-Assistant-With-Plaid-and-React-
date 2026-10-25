@@ -1,0 +1,23 @@
+{
+  "name": "finance-os",
+  "private": true,
+  "packageManager": "pnpm@11.21.0",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "dev:api": "pnpm --filter @finance-os/api dev",
+    "dev:web": "pnpm --filter @finance-os/web dev",
+    "dev:mobile": "pnpm --filter @finance-os/mobile start",
+    "db:up": "docker compose up -d postgres",
+    "db:migrate": "pnpm --filter @finance-os/api prisma:migrate",
+    "db:seed": "pnpm --filter @finance-os/api prisma:seed",
+    "db:studio": "pnpm --filter @finance-os/api prisma:studio"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "turbo": "^2.5.8",
+    "typescript": "^5.9.2"
+  }
+}

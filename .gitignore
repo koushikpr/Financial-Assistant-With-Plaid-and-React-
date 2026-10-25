@@ -1,0 +1,14 @@
+node_modules
+dist
+.turbo
+coverage
+.env
+.env.local
+*.log
+.DS_Store
+apps/api/generated
+apps/web/dist
+apps/mobile/.expo
+apps/mobile/dist
+*.tsbuildinfo
+.prisma
