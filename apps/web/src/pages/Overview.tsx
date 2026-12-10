@@ -3,13 +3,44 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { BarChart } from '../charts/BarChart';
+import { BudgetHealthGrid } from '../charts/BudgetHealthGrid';
 import { Donut } from '../charts/Donut';
+import { SeeMore } from '../charts/SeeMore';
 import { shortDate, usd } from '../format';
+import { AssistantPanel } from './AssistantPanel';
+import { CategoryTransactionsPanel, type PanelCategory } from './CategoryTransactionsPanel';
 
 type Widgets = {
   month: string;
   netWorth: { netWorth: string; assets: string; liabilities: string };
+  netWorthAfterTax?: string;
+  taxReserve?: { ytdTax: string; setAside: string; accountNames: string[] };
+  avgMonthlyExpenses: string;
+  budgetHealth: Array<{
+    categoryId: string;
+    categoryName: string;
+    spent: string;
+    limitAmount: string;
+    remaining: string;
+    percentUsed: number;
+    status: string;
+    projectedMonthEnd: string;
+  }>;
+  recommendations: Array<{ id: string; title: string; why: string; impact: string }>;
+  accounts: Array<{
+    id: string;
+    name: string;
+    type: string;
+    institutionName: string | null;
+    available: string;
+    current: string;
+    isLiability: boolean;
+    labeledItem: { itemName: string; label: string; buyable: boolean } | null;
+  }>;
 };
+
+const REC_PREVIEW = 3;
+const RANGE_NOUN = { monthly: 'month', quarterly: 'quarter', yearly: 'year' } as const;
 
 type Account = { id: string; name: string };
 type Category = { id: string; name: string; isArchived?: boolean };
@@ -108,7 +139,8 @@ function AccountPicker({
   );
 }
 
-export function AnalyticsPage() {
+/** Home page: net worth, spending analysis by month / quarter / year, accounts, budgets. India sends live on Transfers to India. */
+export function OverviewPage() {
   const [month, setMonth] = useState(() => new Date().toISOString().slice(0, 7));
   const [range, setRange] = useState<'monthly' | 'quarterly' | 'yearly'>('monthly');
   const [includeIncome, setIncludeIncome] = useState(false);
@@ -122,6 +154,10 @@ export function AnalyticsPage() {
   const [txLoading, setTxLoading] = useState(false);
   const [movingId, setMovingId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  const [budgetFocus, setBudgetFocus] = useState<PanelCategory | null>(null);
+  const [showAllRecs, setShowAllRecs] = useState(false);
+  /** Bumped after the assistant applies a change, so figures reload. */
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const accountFilter = useMemo(
     () => (selectedAccountIds.length > 0 && selectedAccountIds.length < accounts.length ? selectedAccountIds : undefined),
@@ -146,14 +182,14 @@ export function AnalyticsPage() {
       .getSpending({ month, range, accountIds: accountFilter })
       .then((value) => setPlanner(value as SpendingPlanner))
       .catch((err) => setError(err.message));
-  }, [month, range, accountFilter]);
+  }, [month, range, accountFilter, refreshKey]);
 
   useEffect(() => {
     api
       .getWidgets(month)
       .then((value) => setWidgets(value as Widgets))
       .catch(() => setWidgets(null));
-  }, [month]);
+  }, [month, refreshKey]);
 
   useEffect(() => {
     if (!focus) {
@@ -187,6 +223,7 @@ export function AnalyticsPage() {
   if (error) return <p className="error">{error}</p>;
   if (!planner) return <p>Loading analytics…</p>;
 
+  const budgetedHealth = (widgets?.budgetHealth ?? []).filter((item) => Number(item.limitAmount) > 0);
   const spentLabel = range === 'monthly' ? 'Spent so far' : 'Gross spending';
   const selectedCategory = focus?.kind === 'category' ? focus.name : null;
 
@@ -259,8 +296,10 @@ export function AnalyticsPage() {
     <div className="stack planner">
       <div className="planner-head">
         <div>
-          <h1 className="page-title">Spending planner</h1>
-          <p className="period">Gross monthly statistics · click a category, slice, or bar</p>
+          <h1 className="page-title">Overview</h1>
+          <p className="period">
+            {planner.title} · click a card, bar, or category to see its transactions
+          </p>
         </div>
         <div className="range-tabs" role="tablist" aria-label="Time range">
           {(['monthly', 'quarterly', 'yearly'] as const).map((item) => (
@@ -292,7 +331,17 @@ export function AnalyticsPage() {
         </label>
       </div>
 
-      <section className="stat-strip" aria-label="Gross monthly statistics">
+      <section className="stat-strip overview-stats" aria-label="Headline statistics">
+        <article className="card overview-networth">
+          <div className="label">Net worth</div>
+          <div className="metric">{widgets ? usd(widgets.netWorth.netWorth) : '—'}</div>
+          {widgets && (
+            <p className="muted">
+              Banks {usd(widgets.netWorth.assets)} · Cards {usd(widgets.netWorth.liabilities)}
+              {widgets.netWorthAfterTax ? <><br />After YTD tax {usd(widgets.netWorthAfterTax)}</> : null}
+            </p>
+          )}
+        </article>
         <button
           type="button"
           className={focus?.kind === 'income' ? 'card stat-card on' : 'card stat-card'}
@@ -300,7 +349,7 @@ export function AnalyticsPage() {
         >
           <div className="label">Gross income</div>
           <div className="metric">{usd(planner.income)}</div>
-          <p className="muted">Show income transactions</p>
+          <p className="muted">Excludes card payments and transfers</p>
         </button>
         <button
           type="button"
@@ -309,22 +358,16 @@ export function AnalyticsPage() {
         >
           <div className="label">{spentLabel}</div>
           <div className="metric">{usd(planner.spent)}</div>
-          <p className="muted">Show spending transactions</p>
+          <p className="muted">{widgets ? `Avg ${usd(widgets.avgMonthlyExpenses)} a month` : 'Show spending transactions'}</p>
         </button>
         <article className="card">
-          <div className="label">Net this period</div>
-          <div className="metric">{usd(planner.net)}</div>
-        </article>
-        <article className="card">
-          <div className="label">US net worth</div>
-          <div className="metric">{widgets ? usd(widgets.netWorth.netWorth) : '—'}</div>
-          {widgets && (
-            <p className="muted">
-              US banks {usd(widgets.netWorth.assets)} · Cards {usd(widgets.netWorth.liabilities)}
-            </p>
-          )}
+          <div className="label">Net this {RANGE_NOUN[range]}</div>
+          <div className={`metric ${Number(planner.net) >= 0 ? 'bud-good' : 'bud-bad'}`}>{usd(planner.net)}</div>
+          <p className="muted">{Number(planner.net) >= 0 ? 'Saved after spending' : 'Spent more than earned'}</p>
         </article>
       </section>
+
+      <AssistantPanel onChanged={() => setRefreshKey((value) => value + 1)} />
 
       <section className="planner-grid">
         <article className="card planner-card">
@@ -452,6 +495,84 @@ export function AnalyticsPage() {
             </table>
           )}
         </article>
+      )}
+
+      {widgets && widgets.accounts.length > 0 && (
+        <section className="card accounts-card accounts-full">
+          <div className="row space">
+            <h2>Accounts</h2>
+            <Link to="/settings#banks" className="see-all">
+              Manage banks
+            </Link>
+          </div>
+          <div className="accounts-rail" aria-label="Accounts">
+            {widgets.accounts.map((account) => (
+              <article className="account-tile account-tab" key={account.id}>
+                <p className="muted">
+                  {account.institutionName ?? 'Manual'} · {account.type}
+                </p>
+                <strong>{account.name}</strong>
+                <div className="metric">{usd(account.isLiability ? account.current : account.available)}</div>
+                {account.labeledItem && (
+                  <p className={account.labeledItem.buyable ? 'healthy' : 'watch'}>
+                    {account.labeledItem.itemName} {account.labeledItem.label}
+                  </p>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {widgets && (
+        <section className="overview-lower">
+          <article className="card">
+            <div className="row space">
+              <h2>Budget health · {monthLabel(month)}</h2>
+              <Link to="/budgets" className="see-all">
+                Budgets
+              </Link>
+            </div>
+            {budgetedHealth.length === 0 ? (
+              <p className="muted">
+                No budgets for this month. <Link to="/budgets">Set some limits</Link>.
+              </p>
+            ) : (
+              <BudgetHealthGrid
+                items={budgetedHealth}
+                onSelect={(item) =>
+                  setBudgetFocus({
+                    categoryId: item.categoryId,
+                    name: item.categoryName,
+                    spent: item.spent,
+                    limit: item.limitAmount,
+                    hasBudget: Number(item.limitAmount) > 0,
+                  })
+                }
+              />
+            )}
+          </article>
+          <article className="card recs-card">
+            <h2>Smart recommendations</h2>
+            <div className="rec-list">
+              {widgets.recommendations.length === 0 && <p className="muted">Nothing needs attention.</p>}
+              {(showAllRecs ? widgets.recommendations : widgets.recommendations.slice(0, REC_PREVIEW)).map((item) => (
+                <div key={item.id} className="rec-card">
+                  <strong>{item.title}</strong>
+                  <p>{item.why}</p>
+                  <p className="muted">{item.impact}</p>
+                </div>
+              ))}
+            </div>
+            {widgets.recommendations.length > REC_PREVIEW && (
+              <SeeMore expanded={showAllRecs} onClick={() => setShowAllRecs((value) => !value)} />
+            )}
+          </article>
+        </section>
+      )}
+
+      {budgetFocus && (
+        <CategoryTransactionsPanel category={budgetFocus} month={month} onClose={() => setBudgetFocus(null)} />
       )}
     </div>
   );

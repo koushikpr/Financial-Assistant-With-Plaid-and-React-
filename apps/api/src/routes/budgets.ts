@@ -4,17 +4,27 @@ import { prisma } from '../prisma.js';
 import { audit } from '../lib/audit.js';
 import { asMoney, serialize } from '../lib/serialize.js';
 import { buildBudgetSnapshots, currentMonth, withCoreBudgetTabs } from '../services/analytics.js';
+import { buildBudgetOverview } from '../services/budget-overview.js';
 
-async function maybeAlert(userId: string) {
+const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+async function maybeAlert(userId: string, categoryId: string) {
   const snapshots = await buildBudgetSnapshots(userId, currentMonth());
   for (const snapshot of snapshots) {
+    if (snapshot.categoryId !== categoryId) continue;
     if (snapshot.status === 'healthy' || snapshot.status === 'watch') continue;
+    const title = `${snapshot.categoryName} is ${snapshot.status.replace('_', ' ')}`;
+    const body = `Spent ${snapshot.spent} of ${snapshot.limitAmount}. Projected month-end is ${snapshot.projectedMonthEnd}.`;
+    const duplicate = await prisma.notification.findFirst({
+      where: { userId, type: 'budget', title, body, readAt: null },
+    });
+    if (duplicate) continue;
     await prisma.notification.create({
       data: {
         userId,
         type: 'budget',
-        title: `${snapshot.categoryName} is ${snapshot.status.replace('_', ' ')}`,
-        body: `Spent ${snapshot.spent} of ${snapshot.limitAmount}. Projected month-end is ${snapshot.projectedMonthEnd}.`,
+        title,
+        body,
         severity: snapshot.status === 'over' ? 'warning' : 'info',
       },
     });
@@ -37,8 +47,63 @@ export async function budgetRoutes(app: FastifyInstance) {
     return { month, budgets: serialize(rows), snapshots, review: reviewBudgetMonth(snapshots) };
   });
 
-  app.post('/budgets', async (request) => {
+  app.get('/budgets/overview', async (request) => {
+    const requested = (request.query as { month?: string }).month;
+    const month = requested && monthPattern.test(requested) ? requested : currentMonth();
+    return buildBudgetOverview(request.user.id, month);
+  });
+
+  app.post('/budgets/copy', async (request, reply) => {
+    const { fromMonth, toMonth } = request.body as { fromMonth?: string; toMonth?: string };
+    if (!fromMonth || !toMonth || !monthPattern.test(fromMonth) || !monthPattern.test(toMonth) || fromMonth === toMonth) {
+      return reply.code(400).send({ error: 'Provide two different months as YYYY-MM' });
+    }
+    const [source, existing] = await Promise.all([
+      prisma.budget.findMany({
+        where: {
+          userId: request.user.id,
+          month: fromMonth,
+          limitAmount: { gt: 0 },
+          category: { isArchived: false },
+        },
+      }),
+      prisma.budget.findMany({
+        where: { userId: request.user.id, month: toMonth },
+        select: { categoryId: true },
+      }),
+    ]);
+    const have = new Set(existing.map((item) => item.categoryId));
+    const toCopy = source.filter((item) => !have.has(item.categoryId));
+    if (toCopy.length > 0) {
+      await prisma.budget.createMany({
+        data: toCopy.map((item) => ({
+          userId: request.user.id,
+          categoryId: item.categoryId,
+          month: toMonth,
+          limitAmount: item.limitAmount,
+          alertThreshold: item.alertThreshold,
+        })),
+      });
+    }
+    await audit({
+      userId: request.user.id,
+      eventType: 'budget.copy',
+      entityType: 'budget',
+      entityId: toMonth,
+      metadata: { fromMonth, toMonth, copied: toCopy.length },
+    });
+    return { copied: toCopy.length, skipped: source.length - toCopy.length };
+  });
+
+  app.post('/budgets', async (request, reply) => {
     const body = budgetWriteSchema.parse(request.body);
+    if (Number(body.limitAmount) < 0) return reply.code(400).send({ error: 'Budget cannot be negative' });
+    if (Number(body.limitAmount) === 0) {
+      await prisma.budget.deleteMany({
+        where: { userId: request.user.id, categoryId: body.categoryId, month: body.month },
+      });
+      return { removed: true };
+    }
     const row = await prisma.budget.upsert({
       where: {
         userId_categoryId_month: {
@@ -56,7 +121,7 @@ export async function budgetRoutes(app: FastifyInstance) {
         alertThreshold: body.alertThreshold ?? 0.8,
       },
     });
-    await maybeAlert(request.user.id);
+    await maybeAlert(request.user.id, body.categoryId);
     await audit({
       userId: request.user.id,
       eventType: 'budget.upsert',

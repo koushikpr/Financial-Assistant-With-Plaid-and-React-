@@ -55,7 +55,9 @@ export const DEFAULT_CATEGORY_NAMES = [
   'Entertainment',
   'Healthcare',
   'Income',
+  'Income / withheld',
   'Other',
+  'Credit Card Payment',
 ] as const;
 
 export const WISHLIST_CATEGORIES = [

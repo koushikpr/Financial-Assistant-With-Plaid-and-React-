@@ -1,0 +1,1 @@
+ALTER TABLE "transactions" ADD COLUMN IF NOT EXISTS "tax_withheld" BOOLEAN NOT NULL DEFAULT false;

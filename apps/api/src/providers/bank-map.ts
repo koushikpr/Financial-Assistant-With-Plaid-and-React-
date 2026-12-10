@@ -1,3 +1,4 @@
+import { isCreditCardPayment } from '@finance-os/shared';
 import type { AccountType, TransactionType } from '@prisma/client';
 import type { BankAccountSnapshot, BankTransactionSnapshot } from './bank.js';
 
@@ -23,7 +24,7 @@ export type PlaidTransactionInput = {
   date: string;
   pending?: boolean;
   iso_currency_code?: string | null;
-  personal_finance_category?: { primary?: string | null } | null;
+  personal_finance_category?: { primary?: string | null; detailed?: string | null } | null;
 };
 
 export function mapPlaidAccountType(type: string, subtype?: string | null): AccountType {
@@ -52,6 +53,9 @@ export function mapPlaidTransactionType(input: PlaidTransactionInput): Transacti
   const primary = input.personal_finance_category?.primary ?? '';
   if (primary === 'INCOME' || primary === 'INCOME_WAGES') return 'income';
   if (primary.includes('TRANSFER')) return 'transfer';
+  // Paying a credit card moves money between your own accounts.
+  if ((input.personal_finance_category?.detailed ?? '').includes('CREDIT_CARD_PAYMENT')) return 'transfer';
+  if (isCreditCardPayment(input.merchant_name || input.name, input.name)) return 'transfer';
   if (input.amount < 0) return 'income';
   return 'expense';
 }

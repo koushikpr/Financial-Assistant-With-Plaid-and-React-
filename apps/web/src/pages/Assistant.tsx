@@ -1,47 +1,38 @@
-import { FormEvent, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../api';
+import { AssistantPanel } from './AssistantPanel';
 
 export function AssistantPage() {
-  const [messages, setMessages] = useState<Array<{ role: string; content: string }>>([]);
   const [review, setReview] = useState<{ narrative: string; month: string } | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    const message = String(new FormData(form).get('message') ?? '');
-    form.reset();
-    setMessages((current) => [...current, { role: 'user', content: message }]);
-    const result = (await api.chat({ message })) as { reply: string };
-    setMessages((current) => [...current, { role: 'assistant', content: result.reply }]);
+  async function generateReview() {
+    setLoading(true);
+    try {
+      setReview((await api.monthlyReview()) as { narrative: string; month: string });
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (
     <div className="stack">
-      <h1 className="page-title">AI Assistant</h1>
-      <p className="muted">Answers use application data only. Estimates are labeled.</p>
-      <div className="chat">
-        {messages.map((message, index) => (
-          <div key={index} className={`bubble ${message.role}`}>
-            {message.content}
-          </div>
-        ))}
+      <div className="row space">
+        <div>
+          <h1 className="page-title">AI Assistant</h1>
+          <p className="period">Ask about your money, or ask it to set up categories and budgets for you.</p>
+        </div>
+        <button className="secondary" disabled={loading} onClick={() => void generateReview()}>
+          {loading ? 'Writing review…' : 'Generate monthly review'}
+        </button>
       </div>
-      <form className="row" onSubmit={onSubmit}>
-        <input name="message" placeholder="How much did I spend on groceries?" required />
-        <button className="primary">Ask</button>
-      </form>
-      <button
-        className="secondary"
-        onClick={() => void api.monthlyReview().then((value) => setReview(value as never))}
-      >
-        Generate monthly review
-      </button>
       {review && (
         <article className="card">
           <h2>Monthly review · {review.month}</h2>
-          <p>{review.narrative}</p>
+          <p style={{ whiteSpace: 'pre-wrap' }}>{review.narrative}</p>
         </article>
       )}
+      <AssistantPanel tall />
     </div>
   );
 }

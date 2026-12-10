@@ -66,47 +66,13 @@ export function TransfersPage() {
 
   return (
     <div className="stack">
-      <h1 className="page-title">Transfers</h1>
-      {internal.length > 0 && (
-        <article className="card">
-          <h2>Between your banks</h2>
-          <p className="muted">
-            Same-dollar amounts leaving Chase, Chime, or Wells Fargo and arriving at another of those banks
-            within five days. Those moves are treated as transfers, not income or spending.
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Left</th>
-                <th>From</th>
-                <th>To</th>
-                <th>Arrived</th>
-                <th>Amount</th>
-              </tr>
-            </thead>
-            <tbody>
-              {internal.map((row) => (
-                <tr key={`${row.outId}-${row.inId}`}>
-                  <td>{shortDate(row.outDate)}</td>
-                  <td>
-                    <strong>{row.fromBank}</strong>
-                  </td>
-                  <td>
-                    <strong>{row.toBank}</strong>
-                  </td>
-                  <td>{shortDate(row.inDate)}</td>
-                  <td>{usd(row.amount)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </article>
-      )}
-      <h2>Money sent to India</h2>
-      <p className="muted">
-        Cybrid-XPAT and other India sends are excluded from ordinary spending. Bank-tagged transfers show up here
-        automatically.
-      </p>
+      <div>
+        <h1 className="page-title">Transfers to India</h1>
+        <p className="period">
+          Money sent to India is kept out of spending and your US net worth. Bank-tagged sends (Cybrid-XPAT and others)
+          show up here automatically.
+        </p>
+      </div>
       <div className="grid cards-3">
         <article className="card">
           <div className="label">This month</div>
@@ -156,6 +122,42 @@ export function TransfersPage() {
                   </td>
                   <td>{usd(row.amount)}</td>
                   <td>{row.account?.name ?? '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </article>
+      )}
+
+      {internal.length > 0 && (
+        <article className="card">
+          <h2>Between your banks</h2>
+          <p className="muted">
+            Same-dollar amounts leaving Chase, Chime, or Wells Fargo and arriving at another of those banks
+            within five days. Those moves are treated as transfers, not income or spending.
+          </p>
+          <table>
+            <thead>
+              <tr>
+                <th>Left</th>
+                <th>From</th>
+                <th>To</th>
+                <th>Arrived</th>
+                <th>Amount</th>
+              </tr>
+            </thead>
+            <tbody>
+              {internal.map((row) => (
+                <tr key={`${row.outId}-${row.inId}`}>
+                  <td>{shortDate(row.outDate)}</td>
+                  <td>
+                    <strong>{row.fromBank}</strong>
+                  </td>
+                  <td>
+                    <strong>{row.toBank}</strong>
+                  </td>
+                  <td>{shortDate(row.inDate)}</td>
+                  <td>{usd(row.amount)}</td>
                 </tr>
               ))}
             </tbody>

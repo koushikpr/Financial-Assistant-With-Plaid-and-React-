@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
 import { shortDate, usd } from '../format';
+import { CategoryPicker, quickCategoryPicks } from './CategoryPicker';
 
 type Tx = {
   id: string;
@@ -29,6 +30,19 @@ function SearchIcon() {
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" />
       <path d="m20 20-3.2-3.2" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SparkleIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"
+        stroke="currentColor"
+        strokeWidth="1.7"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -62,6 +76,7 @@ export function TransactionsPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [savingId, setSavingId] = useState<string | null>(null);
   const [panel, setPanel] = useState<Panel>(null);
+  const [aiBusy, setAiBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   async function reload() {
@@ -81,7 +96,7 @@ export function TransactionsPage() {
 
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(''), 2800);
+    const timer = window.setTimeout(() => setNotice(''), 6000);
     return () => window.clearTimeout(timer);
   }, [notice]);
 
@@ -124,6 +139,36 @@ export function TransactionsPage() {
       setSavingId(null);
     }
   }
+
+  async function autoDetect() {
+    setError('');
+    setAiBusy(true);
+    try {
+      const result = await api.autoCategorizeTransactions();
+      await reload();
+      if (result.eligible === 0) {
+        setNotice('Nothing to categorize — every transaction already has a category.');
+      } else if (result.categorized === 0 && result.failed > 0) {
+        setError('The AI request failed. Check OPENROUTER_API_KEY and OPENROUTER_MODEL on the API server.');
+      } else {
+        const parts = [`AI categorized ${result.categorized} of ${result.eligible}`];
+        if (result.lowConfidence) parts.push(`${result.lowConfidence} unsure, left for you`);
+        if (result.failed) parts.push(`${result.failed} failed`);
+        if (result.remaining) parts.push(`${result.remaining} more, run again`);
+        setNotice(parts.join(' · '));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Auto-detect failed');
+    } finally {
+      setAiBusy(false);
+    }
+  }
+
+  const quickPicks = useMemo(
+    () => quickCategoryPicks(categories, rows.map((row) => row.category)),
+    [categories, rows],
+  );
+  const uncategorizedCount = useMemo(() => rows.filter((row) => !row.category).length, [rows]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -190,6 +235,19 @@ export function TransactionsPage() {
           <span className="tx-count">
             {filtered.length} of {rows.length} transaction{rows.length === 1 ? '' : 's'}
           </span>
+          <button
+            type="button"
+            className="primary ai-btn"
+            onClick={() => void autoDetect()}
+            disabled={aiBusy || uncategorizedCount === 0}
+            title={uncategorizedCount === 0 ? 'No uncategorized transactions' : 'Categorize uncategorized transactions with AI'}
+          >
+            <span className={aiBusy ? 'ai-spin' : undefined}>
+              <SparkleIcon />
+            </span>
+            {aiBusy ? 'Detecting…' : 'Auto-detect (AI)'}
+            {!aiBusy && uncategorizedCount > 0 && <span className="ai-btn-count">{uncategorizedCount}</span>}
+          </button>
           <div className="tx-icon-actions">
             <button
               type="button"
@@ -288,24 +346,14 @@ export function TransactionsPage() {
                   </td>
                   <td>{usd(row.amount)}</td>
                   <td>
-                    <span className={row.category ? 'category-pill' : 'category-pill uncategorized'}>
-                      {row.category?.name ?? 'Uncategorized'}
-                      <select
-                        aria-label={`Set category for ${row.merchant}`}
-                        value={row.category?.id ?? ''}
-                        disabled={savingId === row.id}
-                        onChange={(event) => setCategory(row, event.target.value)}
-                      >
-                        <option value="" disabled>
-                          Choose a category
-                        </option>
-                        {categories.map((category) => (
-                          <option key={category.id} value={category.id}>
-                            {category.name}
-                          </option>
-                        ))}
-                      </select>
-                    </span>
+                    <CategoryPicker
+                      value={row.category}
+                      categories={categories}
+                      quickPicks={quickPicks}
+                      label={`Set category for ${row.merchant}`}
+                      disabled={savingId === row.id}
+                      onSelect={(categoryId) => setCategory(row, categoryId)}
+                    />
                   </td>
                   <td>
                     <span className={`status-pill status-${row.categorizationStatus}`}>

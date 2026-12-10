@@ -50,6 +50,7 @@ export const transactionWriteSchema = z.object({
   categoryId: z.string().uuid().nullable().optional(),
   notes: z.string().max(500).optional(),
   excludeFromTax: z.boolean().optional(),
+  taxWithheld: z.boolean().optional(),
   source: z.enum(TRANSACTION_SOURCES).optional(),
 });
 
@@ -105,6 +106,8 @@ export const subscriptionPatchSchema = z.object({
   nextExpectedDate: z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}/)).nullable().optional(),
   categoryId: z.string().uuid().optional(),
   status: z.enum(SUBSCRIPTION_STATUSES).optional(),
+  /** Record that the user answered the page's question about this subscription. */
+  reviewed: z.boolean().optional(),
 });
 
 export const transferWriteSchema = z.object({

@@ -11,7 +11,7 @@ function fingerprint(row: {
     row.transactionDate instanceof Date
       ? row.transactionDate.toISOString().slice(0, 10)
       : String(row.transactionDate).slice(0, 10);
-  return `${row.merchant.trim().toLowerCase()}|${asMoney(row.amount)}|${date}|${row.transactionType}`;
+  return `${row.merchant.trim().toLowerCase()}|${asMoney(row.amount.toString())}|${date}|${row.transactionType}`;
 }
 
 function keepScore(row: { categorizationStatus: string; categoryId: string | null }) {

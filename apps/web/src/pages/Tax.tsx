@@ -44,7 +44,9 @@ type Deposit = {
   categoryId: string | null;
   categoryName: string | null;
   excludeFromTax: boolean;
+  taxWithheld: boolean;
 };
+type TaxStatus = 'estimate' | 'withheld' | 'exclude';
 type Category = { id: string; name: string };
 type StateOption = { code: string; name: string; rate: number };
 
@@ -58,6 +60,8 @@ export function TaxPage() {
     year: string;
     estimate: Estimate;
     reserve: Reserve;
+    withheldIncome?: string;
+    estimatedIncome?: string;
     deposits: Deposit[];
     ytdDeposits: Deposit[];
     states: StateOption[];
@@ -74,11 +78,10 @@ export function TaxPage() {
   async function reload() {
     const [value, cats] = await Promise.all([api.getTax(), api.listCategories()]);
     setCategories(cats as Category[]);
-    setData(value as NonNullable<typeof data>);
-    setStateCode(value.taxState ?? '');
-    setCustomRate(
-      value.taxStateRate == null ? '' : String(Number((value.taxStateRate * 100).toFixed(4))),
-    );
+    const tax = value as NonNullable<typeof data>;
+    setData(tax);
+    setStateCode(tax.taxState ?? '');
+    setCustomRate(tax.taxStateRate == null ? '' : String(Number((tax.taxStateRate * 100).toFixed(4))));
   }
 
   useEffect(() => {
@@ -102,9 +105,22 @@ export function TaxPage() {
     }
   }
 
+  function categoryName(categoryId: string) {
+    return categories.find((item) => item.id === categoryId)?.name ?? '';
+  }
+
+  function isWithheldCategory(categoryId: string) {
+    return /withheld|w-?2/i.test(categoryName(categoryId));
+  }
+
   function isIncomeCategory(categoryId: string) {
-    const name = categories.find((item) => item.id === categoryId)?.name ?? '';
-    return /income|payroll|salary|wage/i.test(name);
+    return /income|payroll|salary|wage/i.test(categoryName(categoryId));
+  }
+
+  function taxStatus(row: Deposit): TaxStatus {
+    if (row.excludeFromTax) return 'exclude';
+    if (row.taxWithheld) return 'withheld';
+    return 'estimate';
   }
 
   async function setCategory(row: Deposit, categoryId: string) {
@@ -112,11 +128,13 @@ export function TaxPage() {
     setSavingId(row.id);
     setError('');
     try {
+      const withheld = isWithheldCategory(categoryId);
       const incomeLike = isIncomeCategory(categoryId);
       await api.confirmCategory(row.id, categoryId);
       await api.patchTransaction(row.id, {
         transactionType: incomeLike ? 'income' : 'expense',
         excludeFromTax: !incomeLike,
+        taxWithheld: withheld,
       });
       await reload();
     } catch (err) {
@@ -126,14 +144,19 @@ export function TaxPage() {
     }
   }
 
-  async function setExcluded(row: Deposit, excludeFromTax: boolean) {
+  async function setTaxStatus(row: Deposit, status: TaxStatus) {
+    if (taxStatus(row) === status) return;
     setSavingId(row.id);
     setError('');
     try {
-      await api.patchTransaction(row.id, { excludeFromTax });
+      await api.patchTransaction(row.id, {
+        excludeFromTax: status === 'exclude',
+        taxWithheld: status === 'withheld',
+        transactionType: status === 'exclude' ? undefined : 'income',
+      });
       await reload();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update tax inclusion');
+      setError(err instanceof Error ? err.message : 'Could not update tax treatment');
     } finally {
       setSavingId(null);
     }
@@ -152,14 +175,16 @@ export function TaxPage() {
   };
   const selected = data.states.find((item) => item.code === stateCode);
   const reserveLabel = reserve.accountNames[0] ?? 'Wells Fargo';
-  const counted = data.ytdDeposits.filter((row) => !row.excludeFromTax);
+  const estimatedRows = data.ytdDeposits.filter((row) => !row.excludeFromTax && !row.taxWithheld);
+  const withheldRows = data.ytdDeposits.filter((row) => !row.excludeFromTax && row.taxWithheld);
+  const withheldIncome = data.withheldIncome ?? withheldRows.reduce((sum, row) => sum + Number(row.amount), 0).toFixed(2);
 
   return (
     <div className="stack">
       <div>
         <h1 className="page-title">Tax</h1>
         <p className="period">
-          {data.year} year to date · All income deposits · {pct(est.federalRate)} federal estimate
+          {data.year} year to date · Estimate is on unwithheld income only · {pct(est.federalRate)} federal
         </p>
       </div>
       {error && <p className="error">{error}</p>}
@@ -189,13 +214,29 @@ export function TaxPage() {
         </button>
       </form>
 
+      <article className="card">
+        <h2>W-2 vs contractor</h2>
+        <p className="muted">
+          W-2 pay already has federal and state tax taken out of each paycheck. Mark those deposits as
+          <strong> Income / withheld</strong>. This page then estimates tax only on earlier contractor /
+          unwithheld income you still need to cover. At filing you still report both: W-2 wages from your
+          Form W-2, and any 1099/self-employment income from the contract period. This is a planning
+          estimate, not a filing or legal opinion.
+        </p>
+      </article>
+
       <section className="stat-strip" aria-label="Tax estimates">
         <article className="card">
-          <div className="label">YTD income</div>
+          <div className="label">Unwithheld income</div>
           <div className="metric">{usd(est.ytdIncome)}</div>
           <p className="muted">
-            {counted.length} counted · This month {usd(est.monthIncome)}
+            {estimatedRows.length} deposits · This month {usd(est.monthIncome)}
           </p>
+        </article>
+        <article className="card">
+          <div className="label">W-2 withheld income</div>
+          <div className="metric">{usd(withheldIncome)}</div>
+          <p className="muted">{withheldRows.length} deposits · Not in the 30% estimate</p>
         </article>
         <article className="card">
           <div className="label">Federal (30%)</div>
@@ -236,17 +277,18 @@ export function TaxPage() {
           <p className="muted">{reserve.percent}% of YTD tax in {reserveLabel}</p>
         </article>
         <article className="card">
-          <div className="label">YTD income</div>
+          <div className="label">Unwithheld income</div>
           <div className="metric">{usd(est.ytdIncome)}</div>
-          <p className="muted">{data.year} · {counted.length} counted</p>
+          <p className="muted">{data.year} · {estimatedRows.length} estimated</p>
         </article>
       </section>
 
       <article className="card">
         <h2>Income deposits {data.year}</h2>
         <p className="muted">
-          All year-to-date income. Change the category or exclude a deposit so it is not taxed.
-          Zelle, PayPal, and Venmo stay out automatically. These are estimates, not a tax filing.
+          Use <strong>Income</strong> for contractor pay that still needs estimated tax. Use{' '}
+          <strong>Income / withheld</strong> for W-2 paychecks. Exclude transfers and anything that is
+          not taxable income. Zelle, PayPal, and Venmo stay out automatically.
         </p>
         {data.ytdDeposits.length === 0 ? (
           <p className="empty-state">No income deposits in {data.year} yet.</p>
@@ -264,7 +306,12 @@ export function TaxPage() {
             </thead>
             <tbody>
               {data.ytdDeposits.map((row) => (
-                <tr key={row.id} className={row.excludeFromTax ? 'tax-excluded' : undefined}>
+                <tr
+                  key={row.id}
+                  className={
+                    row.excludeFromTax ? 'tax-excluded' : row.taxWithheld ? 'tax-withheld' : undefined
+                  }
+                >
                   <td>{shortDate(row.date)}</td>
                   <td>
                     <strong>{row.merchant}</strong>
@@ -292,19 +339,16 @@ export function TaxPage() {
                     </span>
                   </td>
                   <td>
-                    <div className="row" style={{ gap: 8, alignItems: 'center' }}>
-                      <span className={row.excludeFromTax ? 'muted' : undefined}>
-                        {row.excludeFromTax ? 'Excluded' : 'Counted'}
-                      </span>
-                      <button
-                        type="button"
-                        className="secondary"
-                        disabled={savingId === row.id}
-                        onClick={() => setExcluded(row, !row.excludeFromTax)}
-                      >
-                        {row.excludeFromTax ? 'Include' : 'Exclude'}
-                      </button>
-                    </div>
+                    <select
+                      aria-label={`Tax treatment for ${row.merchant}`}
+                      value={taxStatus(row)}
+                      disabled={savingId === row.id}
+                      onChange={(event) => setTaxStatus(row, event.target.value as TaxStatus)}
+                    >
+                      <option value="estimate">Estimate tax</option>
+                      <option value="withheld">W-2 withheld</option>
+                      <option value="exclude">Exclude</option>
+                    </select>
                   </td>
                 </tr>
               ))}

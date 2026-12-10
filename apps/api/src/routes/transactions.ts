@@ -9,9 +9,16 @@ import {
 import { prisma } from '../prisma.js';
 import { audit } from '../lib/audit.js';
 import { parseDate, serialize } from '../lib/serialize.js';
-import { categorizeAndApply, learnMerchantRule, recategorizeUnconfirmed } from '../services/categorize.js';
+import { aiProvider } from '../providers/ai.js';
+import {
+  autoCategorizeWithAi,
+  categorizeAndApply,
+  learnMerchantRule,
+  recategorizeUnconfirmed,
+} from '../services/categorize.js';
 import { parseTransactionCsv } from '../services/csv.js';
 import { refreshDetectedSubscriptions } from '../services/subscriptions.js';
+import { applyCreditCardPayments } from '../services/internal-transfers.js';
 
 export async function transactionRoutes(app: FastifyInstance) {
   app.get('/transactions', async (request) => {
@@ -54,6 +61,7 @@ export async function transactionRoutes(app: FastifyInstance) {
       and.push({ NOT: { category: { is: { name: 'Money sent to India' } } } });
     }
     if (and.length > 0) where.AND = and;
+    await applyCreditCardPayments(request.user.id);
     await recategorizeUnconfirmed(request.user.id);
     const rows = await prisma.transaction.findMany({
       where,
@@ -141,6 +149,7 @@ export async function transactionRoutes(app: FastifyInstance) {
         categoryId: body.categoryId,
         notes: body.notes,
         excludeFromTax: body.excludeFromTax,
+        taxWithheld: body.taxWithheld,
       },
       include: { category: true, account: true },
     });
@@ -193,6 +202,24 @@ export async function transactionRoutes(app: FastifyInstance) {
       entityId: id,
     });
     return serialize(row);
+  });
+
+  app.post('/transactions/auto-categorize', async (request, reply) => {
+    if (!aiProvider.canCategorize) {
+      return reply.code(409).send({
+        error:
+          'AI categorization is not set up. Set AI_PROVIDER=openrouter and OPENROUTER_API_KEY in apps/api/.env, then restart the API.',
+      });
+    }
+    const result = await autoCategorizeWithAi(request.user.id);
+    await audit({
+      userId: request.user.id,
+      eventType: 'transaction.ai_categorize',
+      entityType: 'transaction',
+      entityId: 'bulk',
+      metadata: { provider: aiProvider.name, ...result },
+    });
+    return { ...result, provider: aiProvider.name };
   });
 
   app.post('/transactions/import', async (request, reply) => {

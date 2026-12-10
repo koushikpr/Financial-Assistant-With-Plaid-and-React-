@@ -16,6 +16,7 @@ export interface DetectedSubscription {
   frequency: SubscriptionFrequency;
   confidence: number;
   nextExpectedDate: Date | null;
+  lastChargeDate: Date | null;
 }
 
 function medianGapDays(dates: Date[]): number | null {
@@ -81,6 +82,7 @@ export function detectSubscriptions(
       frequency,
       confidence: group.dates.length >= 3 ? 0.86 : 0.68,
       nextExpectedDate: next,
+      lastChargeDate: last ?? null,
     });
   }
   return detected;

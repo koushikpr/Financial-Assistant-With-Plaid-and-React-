@@ -11,6 +11,8 @@
     "dev:web": "pnpm --filter @finance-os/web dev",
     "dev:mobile": "pnpm --filter @finance-os/mobile start",
     "db:up": "docker compose up -d postgres",
+    "db:generate": "pnpm --filter @finance-os/api prisma:generate",
+    "db:deploy": "pnpm --filter @finance-os/api exec prisma migrate deploy",
     "db:migrate": "pnpm --filter @finance-os/api prisma:migrate",
     "db:seed": "pnpm --filter @finance-os/api prisma:seed",
     "db:studio": "pnpm --filter @finance-os/api prisma:studio"

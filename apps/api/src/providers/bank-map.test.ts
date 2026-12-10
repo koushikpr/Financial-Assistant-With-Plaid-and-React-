@@ -41,4 +41,19 @@ describe('Plaid mapping', () => {
     expect(income?.amount).toBe('2400.00');
     expect(income?.merchant).toBe('Payroll');
   });
+
+  it('treats credit card payments as transfers', () => {
+    const base = { account_id: 'a', amount: 35, date: '2026-12-01' };
+    expect(mapPlaidTransaction({ ...base, transaction_id: 't1', name: 'DISCOVER CAP ONE CRCARDPMT CA09DB318F59863 WEB ID: 9541719375' })?.transactionType).toBe('transfer');
+    expect(mapPlaidTransaction({ ...base, transaction_id: 't2', name: 'Payment Thank You-Mobile', amount: -414.38 })?.transactionType).toBe('transfer');
+    expect(
+      mapPlaidTransaction({
+        ...base,
+        transaction_id: 't3',
+        name: 'Card bill',
+        personal_finance_category: { primary: 'LOAN_PAYMENTS', detailed: 'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT' },
+      })?.transactionType,
+    ).toBe('transfer');
+    expect(mapPlaidTransaction({ ...base, transaction_id: 't4', name: 'GEICO AUTOPAY' })?.transactionType).toBe('expense');
+  });
 });

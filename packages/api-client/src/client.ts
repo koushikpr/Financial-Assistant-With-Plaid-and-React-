@@ -102,6 +102,15 @@ export function createApiClient(input: {
       form.append('file', file, filename);
       return request('/transactions/import', { method: 'POST', body: form });
     },
+    autoCategorizeTransactions: () =>
+      request<{
+        eligible: number;
+        categorized: number;
+        lowConfidence: number;
+        failed: number;
+        remaining: number;
+        provider: string;
+      }>('/transactions/auto-categorize', { method: 'POST' }),
     confirmCategory: (id: string, categoryId: string) =>
       request(`/transactions/${id}/confirm-category`, {
         method: 'POST',
@@ -117,6 +126,12 @@ export function createApiClient(input: {
         method: 'DELETE',
       }),
     listBudgets: (month?: string) => request(`/budgets${month ? `?month=${month}` : ''}`),
+    getBudgetOverview: (month?: string) => request(`/budgets/overview${month ? `?month=${month}` : ''}`),
+    copyBudgets: (body: { fromMonth: string; toMonth: string }) =>
+      request<{ copied: number; skipped: number }>('/budgets/copy', {
+        method: 'POST',
+        body: JSON.stringify(body),
+      }),
     createBudget: (body: unknown) => request('/budgets', { method: 'POST', body: JSON.stringify(body) }),
     patchBudget: (id: string, body: unknown) =>
       request(`/budgets/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
@@ -148,6 +163,8 @@ export function createApiClient(input: {
     createTransfer: (body: unknown) =>
       request('/transfers', { method: 'POST', body: JSON.stringify(body) }),
     chat: (body: unknown) => request('/ai/chat', { method: 'POST', body: JSON.stringify(body) }),
+    applyAssistantAction: (action: unknown) =>
+      request('/ai/actions/apply', { method: 'POST', body: JSON.stringify({ action }) }),
     categorizeAi: (body: unknown) =>
       request('/ai/categorize', { method: 'POST', body: JSON.stringify(body) }),
     monthlyReview: (month?: string) =>

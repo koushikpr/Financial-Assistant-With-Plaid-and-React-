@@ -450,17 +450,18 @@ export async function taxFacts(userId: string, month = currentMonth()) {
   const listed = rows.filter((row) =>
     isCountedTaxIncome(row.merchant, row.description, row.transactionType),
   );
-  const incomes = listed.filter((row) => !row.excludeFromTax);
-  const monthRows = incomes.filter(
+  const estimated = listed.filter((row) => !row.excludeFromTax && !row.taxWithheld);
+  const withheld = listed.filter((row) => !row.excludeFromTax && row.taxWithheld);
+  const monthRows = estimated.filter(
     (row) => row.transactionDate >= monthStart && row.transactionDate <= monthEnd,
   );
-  const sum = (list: typeof incomes) =>
+  const sum = (list: typeof estimated) =>
     list.reduce((total, row) => total + Number(asMoney(row.amount)), 0).toFixed(2);
   const monthsElapsed = Math.max(1, Number(month.slice(5, 7) || 1));
   const override = rawRate == null ? null : Number(rawRate);
   const estimate = estimatePayrollTax({
     monthIncome: sum(monthRows),
-    ytdIncome: sum(incomes),
+    ytdIncome: sum(estimated),
     monthsElapsed,
     stateCode: taxState,
     overrideRate: Number.isFinite(override) ? override : null,
@@ -482,12 +483,15 @@ export async function taxFacts(userId: string, month = currentMonth()) {
     categoryId: row.category?.id ?? null,
     categoryName: row.category?.name ?? null,
     excludeFromTax: row.excludeFromTax,
+    taxWithheld: row.taxWithheld,
   });
   return {
     month,
     year,
     estimate,
     reserve,
+    withheldIncome: sum(withheld),
+    estimatedIncome: sum(estimated),
     deposits: monthRows.map(mapDeposit),
     ytdDeposits: listed.map(mapDeposit),
     states: US_STATE_TAX,

@@ -1,35 +1,93 @@
 # Personal Finance OS
 
-Private-first personal finance app (Phase 1 MVP): accounts, transactions, budgets, savings, wishlist affordability, India transfers, subscriptions, and an AI assistant that recommends but never moves money.
+A private personal finance app: bank sync through Plaid, transactions, budgets, subscriptions, tax estimates, transfers to India, and an AI assistant that answers questions from your own data and proposes changes for you to approve.
 
-## Stack
+- `apps/api`: Fastify, Prisma and PostgreSQL
+- `apps/web`: Vite and React
+- `packages/shared`: money maths and finance engines
+- `packages/api-client`: typed API client
 
-- `apps/api` — Fastify + Prisma + PostgreSQL
-- `apps/web` — Vite + React
-- `apps/mobile` — Expo
-- `packages/shared` — money math and financial engines
-- `packages/api-client` — typed REST client
+## Requirements
 
-## Local setup
+- [Node.js](https://nodejs.org) 20 or newer
+- [pnpm](https://pnpm.io): `npm install -g pnpm`
+- [Docker](https://www.docker.com/products/docker-desktop/), for the database. You can skip Docker if you use your own PostgreSQL (see [Using your own database](#using-your-own-database)).
+
+## Setup
+
+### 1. Install
 
 ```bash
-cp .env.example .env
-cp .env.example apps/api/.env
+git clone https://github.com/koushikpr/Financial-Assistant-With-Plaid-and-React-.git
+cd Financial-Assistant-With-Plaid-and-React-
 pnpm install
-pnpm db:up
-pnpm --filter @finance-os/shared build
-pnpm --filter @finance-os/api prisma:generate
-pnpm --filter @finance-os/api exec prisma migrate dev --name init
-pnpm db:seed
-pnpm test
-pnpm dev:api
-pnpm dev:web
 ```
 
-Demo login: `demo@finance.local` / `Demo1234!`
+### 2. Create the environment file
 
-Web: http://localhost:5173  
-API: http://localhost:7000  
-Mobile widgets: `pnpm dev:mobile` then open the **Widgets** tab. iOS home-screen widgets: see [apps/mobile/IOS_WIDGETS.md](apps/mobile/IOS_WIDGETS.md).
+```bash
+cp .env.example apps/api/.env
+```
 
-PostgreSQL listens on host port **5433** (to avoid clashing with other local databases) and stores data in a Docker volume, not in the image.
+The defaults work as they are for a local setup. Optional settings:
+
+- **AI assistant:** set `AI_PROVIDER=openrouter` and `OPENROUTER_API_KEY` (from [openrouter.ai](https://openrouter.ai)). With `AI_PROVIDER=mock`, the app runs without AI.
+- **Bank sync:** set `PLAID_CLIENT_ID` and `PLAID_SECRET` (from [dashboard.plaid.com](https://dashboard.plaid.com)).
+- **Anything you deploy:** replace every `change-me-...` secret with a random value of 32 or more characters.
+
+### 3. Start the database with Docker
+
+```bash
+pnpm db:up
+```
+
+This starts PostgreSQL 16 on port **5433**. The data is kept in a Docker volume, so it survives restarts.
+
+### 4. Set up the database
+
+```bash
+pnpm db:generate
+pnpm db:deploy
+pnpm db:seed
+```
+
+- `db:generate` builds the Prisma client.
+- `db:deploy` creates the tables.
+- `db:seed` adds a demo account. This step is optional.
+
+### 5. Run the app
+
+```bash
+pnpm build
+pnpm run dev
+```
+
+`pnpm build` is needed once, because the app uses the compiled shared packages. Run it again after changing anything in `packages/`.
+
+- Web app: http://localhost:5173
+- API: http://localhost:7000
+- Demo login (if you ran the seed): `demo@finance.local` / `Demo1234!`
+
+## Using your own database
+
+Skip step 3 and point the app at your PostgreSQL instead.
+
+1. Create an empty database, for example `finance_os`.
+2. Set the connection string in `apps/api/.env`:
+
+   ```
+   DATABASE_URL=postgresql://USER:PASSWORD@HOST:5432/finance_os
+   ```
+
+3. Continue from step 4. `pnpm db:deploy` creates all the tables.
+
+## Useful commands
+
+| Command | What it does |
+|---|---|
+| `pnpm run dev` | Run the API and web app with live reload |
+| `pnpm test` | Run all tests |
+| `pnpm db:deploy` | Apply new database migrations |
+| `pnpm db:migrate` | Create a new migration after editing `schema.prisma` (development only) |
+| `pnpm db:studio` | Browse the database in Prisma Studio |
+| `docker compose down` | Stop the database (add `-v` to delete its data) |

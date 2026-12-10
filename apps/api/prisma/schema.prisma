@@ -234,6 +234,7 @@ model Transaction {
   categorizationStatus     CategorizationStatus  @default(unreviewed) @map("categorization_status")
   notes                    String?
   excludeFromTax           Boolean               @default(false) @map("exclude_from_tax")
+  taxWithheld              Boolean               @default(false) @map("tax_withheld")
   source                   TransactionSource     @default(manual)
   createdAt                DateTime              @default(now()) @map("created_at")
   updatedAt                DateTime              @updatedAt @map("updated_at")
@@ -336,6 +337,8 @@ model Subscription {
   categoryId        String?                @map("category_id")
   status            SubscriptionStatus     @default(detected)
   confidence        Decimal                @db.Decimal(5, 2)
+  /// When the user last answered a question about this subscription (still active, price change, cancelled).
+  reviewedAt        DateTime?              @map("reviewed_at")
   createdAt         DateTime               @default(now()) @map("created_at")
   updatedAt         DateTime               @updatedAt @map("updated_at")
 

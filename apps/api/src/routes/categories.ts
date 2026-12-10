@@ -9,12 +9,26 @@ export async function categoryRoutes(app: FastifyInstance) {
     return allVisibleCategories(request.user.id);
   });
 
-  app.post('/categories', async (request) => {
+  app.post('/categories', async (request, reply) => {
     const body = categoryWriteSchema.parse(request.body);
+    const name = body.name.trim();
+    const same = await prisma.category.findMany({
+      where: {
+        OR: [{ userId: null }, { userId: request.user.id }],
+        name: { equals: name, mode: 'insensitive' },
+      },
+    });
+    if (same.some((item) => !item.isArchived)) {
+      return reply.code(409).send({ error: `A category named "${name}" already exists` });
+    }
+    const archived = same.find((item) => item.userId === request.user.id);
+    if (archived) {
+      return prisma.category.update({ where: { id: archived.id }, data: { isArchived: false } });
+    }
     const row = await prisma.category.create({
       data: {
         userId: request.user.id,
-        name: body.name,
+        name,
         parentId: body.parentId,
         icon: body.icon,
       },
@@ -35,6 +49,18 @@ export async function categoryRoutes(app: FastifyInstance) {
     });
     if (!existing) return reply.code(404).send({ error: 'Category not found' });
     const body = categoryWriteSchema.partial().parse(request.body);
+    if (body.name && existing.userId === request.user.id) {
+      const taken = await prisma.category.findFirst({
+        where: {
+          id: { not: id },
+          OR: [{ userId: null }, { userId: request.user.id }],
+          isArchived: false,
+          name: { equals: body.name.trim(), mode: 'insensitive' },
+        },
+      });
+      if (taken) return reply.code(409).send({ error: `A category named "${body.name.trim()}" already exists` });
+      body.name = body.name.trim();
+    }
     if (existing.userId === null && body.name) {
       const row = await prisma.category.create({
         data: {
@@ -71,6 +97,7 @@ export async function categoryRoutes(app: FastifyInstance) {
       });
     }
     await prisma.category.update({ where: { id }, data: { isArchived: true } });
+    await prisma.budget.deleteMany({ where: { userId: request.user.id, categoryId: id } });
     await audit({
       userId: request.user.id,
       eventType: 'category.archive',

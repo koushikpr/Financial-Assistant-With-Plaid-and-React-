@@ -3,16 +3,13 @@ import { NavLink, Navigate, Route, Routes } from 'react-router-dom';
 import { useAuth } from './auth';
 import { AssistantPage } from './pages/Assistant';
 import { BudgetsPage } from './pages/Budgets';
-import { AnalyticsPage } from './pages/Analytics';
-import { DashboardPage } from './pages/Dashboard';
 import { LoginPage } from './pages/Login';
-import { SavingsPage } from './pages/Savings';
+import { OverviewPage } from './pages/Overview';
 import { SettingsPage } from './pages/Settings';
 import { SubscriptionsPage } from './pages/Subscriptions';
 import { TransactionsPage } from './pages/Transactions';
 import { TransfersPage } from './pages/Transfers';
 import { TaxPage } from './pages/Tax';
-import { WishlistPage } from './pages/Wishlist';
 
 function Icon(props: SVGProps<SVGSVGElement> & { d: string }) {
   const { d, ...rest } = props;
@@ -24,8 +21,7 @@ function Icon(props: SVGProps<SVGSVGElement> & { d: string }) {
 }
 
 const icons: Record<string, JSX.Element> = {
-  '/': <Icon d="M4 11.5 12 4l8 7.5M6 10v9a1 1 0 0 0 1 1h3v-6h4v6h3a1 1 0 0 0 1-1v-9" />,
-  '/analytics': <Icon d="M4 20V10m6 10V4m6 16v-7m6 7V8" />,
+  '/': <Icon d="M4 20V10m6 10V4m6 16v-7m6 7V8" />,
   '/transactions': <Icon d="M7 8h13M7 8l-3 4 3 4M17 16H4M17 16l3-4-3-4" />,
   '/budgets': <Icon d="M12 3v3m0 12v3m9-9h-3M6 12H3m14.4-6.4-2.1 2.1M8.7 15.3l-2.1 2.1m0-10.8 2.1 2.1m6.6 6.6 2.1 2.1M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z" />,
   '/savings': <Icon d="M12 2v3.2M12 18.8V22M7 8.5c0-1.9 2.2-3.5 5-3.5s5 1.4 5 3.1c0 3.9-10 2-10 6.3 0 1.9 2.2 3.6 5 3.6s5-1.6 5-3.6" />,
@@ -38,14 +34,11 @@ const icons: Record<string, JSX.Element> = {
 };
 
 const links = [
-  ['/', 'Widgets'],
-  ['/analytics', 'Analytics'],
+  ['/', 'Overview'],
   ['/transactions', 'Transactions'],
   ['/budgets', 'Budgets'],
-  ['/savings', 'Savings'],
-  ['/wishlist', 'Wishlist'],
   ['/subscriptions', 'Subscriptions'],
-  ['/transfers', 'Transfers'],
+  ['/transfers', 'Transfers to India'],
   ['/tax', 'Tax'],
   ['/assistant', 'AI Assistant'],
   ['/settings', 'Settings'],
@@ -75,12 +68,13 @@ function Shell() {
       </nav>
       <main className="content">
         <Routes>
-          <Route path="/" element={<DashboardPage />} />
-          <Route path="/analytics" element={<AnalyticsPage />} />
+          <Route path="/" element={<OverviewPage />} />
+          {/* Analytics merged into Overview; Savings and Wishlist are hidden for now. */}
+          <Route path="/analytics" element={<Navigate to="/" replace />} />
+          <Route path="/savings" element={<Navigate to="/" replace />} />
+          <Route path="/wishlist" element={<Navigate to="/" replace />} />
           <Route path="/transactions" element={<TransactionsPage />} />
           <Route path="/budgets" element={<BudgetsPage />} />
-          <Route path="/savings" element={<SavingsPage />} />
-          <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/subscriptions" element={<SubscriptionsPage />} />
           <Route path="/transfers" element={<TransfersPage />} />
           <Route path="/tax" element={<TaxPage />} />
