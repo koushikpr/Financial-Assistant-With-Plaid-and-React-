@@ -81,6 +81,29 @@ Skip step 3 and point the app at your PostgreSQL instead.
 
 3. Continue from step 4. `pnpm db:deploy` creates all the tables.
 
+## Troubleshooting
+
+**`pnpm db:deploy` fails with "column ... already exists" (Prisma error P3009 or P3018)**
+
+This happens when some tables or columns were added to the database by hand, so Prisma's migration history is out of date.
+
+1. Clear the failed attempt, using the migration name from the error:
+
+   ```bash
+   cd apps/api
+   npx prisma migrate resolve --rolled-back <migration_name>
+   ```
+
+2. Mark every migration whose changes are already in the database as applied. Each folder name in `apps/api/prisma/migrations` is a migration name.
+
+   ```bash
+   npx prisma migrate resolve --applied <migration_name>
+   ```
+
+3. Run `pnpm db:deploy` again. It applies only the migrations that are still missing.
+
+These commands only update Prisma's history table. They do not change your data.
+
 ## Useful commands
 
 | Command | What it does |
